@@ -59,6 +59,10 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 
 ### Changed
 
+- Migrated `cores/core-python/pyproject.toml` to PEP 639 SPDX license metadata
+  (`license = "AGPL-3.0-or-later"`, `setuptools>=77.0`, removing the deprecated
+  license classifier) and aligned `cores/core-python/README.md` with
+  hash-locked `dev.txt` installation and `python -m build --no-isolation`.
 - Pinned `setuptools` and `wheel` with hashes in
   `cores/core-python/requirements/dev.txt` and switched CI and Python release
   packaging workflows to `python -m build --no-isolation` so PEP 517 never

@@ -7,7 +7,7 @@
 # HUSHLINE — Python core project metadata
 
 [build-system]
-requires = ["setuptools>=68.0", "wheel", "build"]
+requires = ["setuptools>=77.0", "wheel", "build"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -16,13 +16,12 @@ version = "0.1.5"
 description = "Python implementation of the Hushline command contract."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "AGPL-3.0-or-later" }
+license = "AGPL-3.0-or-later"
 authors = [
   { name = "Arcane Sapience", email = "protoscience@anulum.li" }
 ]
 keywords = ["hushline", "command-output", "prompt-automation", "privacy"]
 classifiers = [
-  "License :: OSI Approved :: GNU Affero General Public License v3 or later (AGPLv3+)",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",

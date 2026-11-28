@@ -108,3 +108,21 @@ def test_node_tsconfig_and_dependabot_ready_for_typescript_7() -> None:
     dependabot = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
     assert 'dependency-name: "@types/node"' in dependabot
     assert "dependency-name: typescript" not in dependabot
+
+
+def test_python_pyproject_uses_pep639_spdx_license_and_readme_uses_no_isolation() -> None:
+    """pyproject.toml uses PEP 639 SPDX license syntax and core-python README matches --no-isolation."""
+    pyproject = tomllib.loads(
+        (ROOT / "cores" / "core-python" / "pyproject.toml").read_text(encoding="utf-8")
+    )
+    project = pyproject["project"]
+    assert project["license"] == "AGPL-3.0-or-later"
+    classifiers = project.get("classifiers", [])
+    assert not any(str(item).startswith("License ::") for item in classifiers)
+    requires = pyproject["build-system"]["requires"]
+    assert "setuptools>=77.0" in requires
+
+    readme = (ROOT / "cores" / "core-python" / "README.md").read_text(encoding="utf-8")
+    assert "python -m pip install --require-hashes -r requirements/dev.txt" in readme
+    build_lines = [line.strip() for line in readme.splitlines() if "python -m build" in line]
+    assert build_lines == ["python -m build --no-isolation"]

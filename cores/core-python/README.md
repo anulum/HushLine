@@ -42,8 +42,8 @@ config merge order, redaction, ANSI stripping, line truncation, and exit codes.
 
 ```bash
 cd cores/core-python
-python -m pip install --upgrade build twine
-python -m build
+python -m pip install --require-hashes -r requirements/dev.txt
+python -m build --no-isolation
 ```
 
 The built wheel contains the `hushline_core` package; verify before publishing:
