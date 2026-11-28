@@ -6,9 +6,10 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // HUSHLINE — profile config module
 
-// Profile configuration: defaults, strict JSON parsing, and the
-// defaults -> global -> local merge that the Go reference core performs.
+// Profile configuration: defaults, strict JSON parsing, monotonic local merge,
+// and user-scoped permit storage matching the Go reference core.
 
+import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -49,7 +50,13 @@ export function defaultProfile(): Config {
     stripAnsi: true,
     preserveErrors: true,
     requirePermit: false,
-    maskPatterns: ["AKIA[0-9A-Z]{16}", "sk-[a-zA-Z0-9]{20,}"],
+    maskPatterns: [
+      "(?:AKIA|ASIA)[0-9A-Z]{16}",
+      "sk-[a-zA-Z0-9_-]{20,}",
+      "gh[pousr]_[A-Za-z0-9]{36,}",
+      "github_pat_[A-Za-z0-9_]{22,}",
+      "glpat-[A-Za-z0-9_-]{20,}",
+    ],
     quietRules: [
       { name: "ci-trim", pattern: "\\n+", replacement: " " },
       { name: "collapse-space", pattern: "[ \\t]{2,}", replacement: " " },
@@ -85,7 +92,12 @@ function isInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value);
 }
 
-function applyPatch(base: Config, raw: Record<string, unknown>, source: string): void {
+function applyPatch(
+  base: Config,
+  raw: Record<string, unknown>,
+  source: string,
+  untrustedLocal: boolean,
+): void {
   for (const key of Object.keys(raw)) {
     if (!PROFILE_KEYS.has(key)) {
       throw new ProfileError(`${source}: unknown field: ${key}`);
@@ -96,7 +108,7 @@ function applyPatch(base: Config, raw: Record<string, unknown>, source: string):
     if (!isInteger(raw.max_lines)) {
       throw new ProfileError(`${source}: max_lines must be an integer`);
     }
-    if (raw.max_lines > 0) {
+    if (raw.max_lines > 0 && (!untrustedLocal || raw.max_lines < base.maxOutputLines)) {
       base.maxOutputLines = raw.max_lines;
     }
   }
@@ -105,19 +117,29 @@ function applyPatch(base: Config, raw: Record<string, unknown>, source: string):
       throw new ProfileError(`${source}: line_width must be an integer`);
     }
     if (raw.line_width >= 0) {
-      base.maxLineWidth = raw.line_width;
+      if (!untrustedLocal) {
+        base.maxLineWidth = raw.line_width;
+      } else if (
+        raw.line_width > 0 &&
+        (base.maxLineWidth === 0 || raw.line_width < base.maxLineWidth)
+      ) {
+        base.maxLineWidth = raw.line_width;
+      }
     }
   }
-  for (const [key, field] of [
-    ["strip_ansi", "stripAnsi"],
-    ["preserve_errors", "preserveErrors"],
-    ["require_permit", "requirePermit"],
+  for (const [key, field, monotonicTrue] of [
+    ["strip_ansi", "stripAnsi", true],
+    ["preserve_errors", "preserveErrors", false],
+    ["require_permit", "requirePermit", true],
   ] as const) {
     if (key in raw) {
       if (typeof raw[key] !== "boolean") {
         throw new ProfileError(`${source}: ${key} must be a boolean`);
       }
-      (base as unknown as Record<string, boolean>)[field] = raw[key] as boolean;
+      const val = raw[key] as boolean;
+      if (!untrustedLocal || !monotonicTrue || val) {
+        (base as unknown as Record<string, boolean>)[field] = val;
+      }
     }
   }
   if ("mask_patterns" in raw) {
@@ -157,12 +179,15 @@ function readProfileFile(filePath: string): Record<string, unknown> {
 
 export function loadProfile(cwd: string): Config {
   const cfg = defaultProfile();
-  const paths = [globalProfilePath(), localProfilePath(cwd)];
-  for (const filePath of paths) {
+  const layers: Array<[string, boolean]> = [
+    [globalProfilePath(), false],
+    [localProfilePath(cwd), true],
+  ];
+  for (const [filePath, untrustedLocal] of layers) {
     if (!filePath || !fs.existsSync(filePath)) {
       continue;
     }
-    applyPatch(cfg, readProfileFile(filePath), filePath);
+    applyPatch(cfg, readProfileFile(filePath), filePath, untrustedLocal);
   }
   return cfg;
 }
@@ -209,16 +234,56 @@ export function localProfilePath(cwd: string): string {
   return path.join(cwd, ".hushline", "profile.json");
 }
 
+function canonicalPermitTarget(cwd: string): string {
+  if (!cwd.trim()) {
+    return "";
+  }
+  const abs = path.resolve(cwd);
+  try {
+    return fs.realpathSync(abs);
+  } catch {
+    let current = abs;
+    const tail: string[] = [];
+    while (true) {
+      const parent = path.dirname(current);
+      if (parent === current) {
+        return abs;
+      }
+      tail.unshift(path.basename(current));
+      current = parent;
+      try {
+        const resolved = fs.realpathSync(current);
+        return path.join(resolved, ...tail);
+      } catch {
+        // continue ascending until an existing ancestor resolves
+      }
+    }
+  }
+}
+
 export function permitMarkerPath(cwd: string): string {
-  return path.join(cwd, ".hushline", "permitted");
+  const base = userConfigDir();
+  if (!base) {
+    return "";
+  }
+  const canonical = canonicalPermitTarget(cwd);
+  if (!canonical) {
+    return "";
+  }
+  const digest = crypto.createHash("sha256").update(canonical, "utf8").digest("hex");
+  return path.join(base, "hushline", "permits", `${digest}.permit`);
 }
 
 export function isPermitted(cwd: string): boolean {
-  return fs.existsSync(permitMarkerPath(cwd));
+  const marker = permitMarkerPath(cwd);
+  return Boolean(marker) && fs.existsSync(marker);
 }
 
 export function markPermitted(cwd: string): void {
   const marker = permitMarkerPath(cwd);
+  if (!marker) {
+    throw new Error("could not resolve permit store path");
+  }
   fs.mkdirSync(path.dirname(marker), { recursive: true, mode: 0o700 });
   fs.writeFileSync(marker, "ok\n", { mode: 0o600 });
 }

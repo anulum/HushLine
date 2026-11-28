@@ -13,6 +13,28 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 
 ## [Unreleased]
 
+### Security
+
+- Hardened all four cores (Go, Python, Rust, Node) to strip full ECMA-48 escape
+  sequences (CSI, OSC, DCS/SOS/PM/APC, charset designators, and 2-byte escapes)
+  to a fixed point before redaction and again after silence rules, preventing
+  nested-ANSI secret splitting and escape reassembly, and expanded default
+  `mask_patterns` to cover AWS `AKIA`/`ASIA`, `sk-*` (`sk-proj-*`, `sk-ant-*`),
+  GitHub classic/fine-grained tokens (`gh[pousr]_*`, `github_pat_*`), and GitLab
+  PATs (`glpat-*`).
+- Fixed the Go core's `line_width` truncation to step back to a valid UTF-8
+  rune boundary, achieving byte-identical UTF-8 parity with the Python, Rust,
+  and Node cores.
+- Enforced a monotonic trust boundary on repository-local `.hushline/profile.json`
+  files across all four cores so untrusted repositories cannot disable
+  `strip_ansi`, disable global `require_permit`, or relax output bounds, and
+  moved permit markers into the user's private configuration store
+  (`$XDG_CONFIG_HOME/hushline/permits/<sha256>.permit`) so committed repository
+  files cannot self-permit execution.
+- Hardened `action.yml` to build the Go binary inside `${{ github.action_path }}`
+  with `GOWORK=off` and to frame `GITHUB_OUTPUT` values with a per-invocation
+  random delimiter verified absent from command output.
+
 ### Added
 
 - Python core (`hushline_core`): full implementation of the command contract,

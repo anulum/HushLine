@@ -1,7 +1,7 @@
 {
   "hardware": {
-    "cpu": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
-    "logical_cores": 12
+    "cpu": "Intel(R) Xeon(R) CPU E5-2640 0 @ 2.50GHz",
+    "logical_cores": 24
   },
   "workload": {
     "lines": 20000,
@@ -15,27 +15,27 @@
   "results": [
     {
       "core": "go",
-      "median_seconds": 0.012849,
-      "min_seconds": 0.011475,
-      "throughput_mb_s": 80.696
+      "median_seconds": 0.022188,
+      "min_seconds": 0.021473,
+      "throughput_mb_s": 46.731
     },
     {
       "core": "rust",
-      "median_seconds": 0.005065,
-      "min_seconds": 0.004906,
-      "throughput_mb_s": 204.706
+      "median_seconds": 0.012009,
+      "min_seconds": 0.011736,
+      "throughput_mb_s": 86.346
     },
     {
       "core": "python",
-      "median_seconds": 0.059849,
-      "min_seconds": 0.057104,
-      "throughput_mb_s": 17.325
+      "median_seconds": 0.115332,
+      "min_seconds": 0.111662,
+      "throughput_mb_s": 8.991
     },
     {
       "core": "node",
-      "median_seconds": 0.052939,
-      "min_seconds": 0.046608,
-      "throughput_mb_s": 19.586
+      "median_seconds": 0.328027,
+      "min_seconds": 0.309212,
+      "throughput_mb_s": 3.161
     }
   ]
 }

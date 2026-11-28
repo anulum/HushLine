@@ -53,12 +53,15 @@ runs:
   steps:
     - name: Build Hushline
       shell: bash
+      working-directory: ${{ github.action_path }}
+      env:
+        GOWORK: "off"
       run: |
         if ! command -v go >/dev/null 2>&1; then
           echo "::error::Hushline action requires Go on the runner. Add 'actions/setup-go' before this step, or use a GitHub-hosted runner."
           exit 1
         fi
-        go build -buildvcs=false -o "${GITHUB_ACTION_PATH}/hushline" "${GITHUB_ACTION_PATH}/cmd/hushline"
+        go build -buildvcs=false -o "${GITHUB_ACTION_PATH}/hushline" ./cmd/hushline
     - name: Run command through Hushline
       id: run
       shell: bash
@@ -83,9 +86,13 @@ runs:
         code=$?
         set -e
         printf '%s\n' "$muted"
+        delim="HUSHLINE_EOF_$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')"
+        while [[ "$muted" == *"$delim"* ]]; do
+          delim="HUSHLINE_EOF_$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')"
+        done
         {
-          echo "output<<HUSHLINE_OUTPUT_EOF"
+          printf 'output<<%s\n' "$delim"
           printf '%s\n' "$muted"
-          echo "HUSHLINE_OUTPUT_EOF"
+          printf '%s\n' "$delim"
         } >> "$GITHUB_OUTPUT"
         exit "$code"

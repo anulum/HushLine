@@ -418,6 +418,7 @@ func TestManifestRejectsUnknownAction(t *testing.T) {
 }
 
 func TestPermitStatusAndAllow(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(t.TempDir(), "xdg"))
 	cwd := t.TempDir()
 	chdir(t, cwd)
 
@@ -456,6 +457,7 @@ func TestPermitStatusAndAllow(t *testing.T) {
 }
 
 func TestPermitDefaultsToStatus(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(t.TempDir(), "xdg"))
 	cwd := t.TempDir()
 	chdir(t, cwd)
 
@@ -473,6 +475,8 @@ func TestPermitDefaultsToStatus(t *testing.T) {
 }
 
 func TestPermitAllowAcceptsExplicitPath(t *testing.T) {
+	xdg := filepath.Join(t.TempDir(), "xdg")
+	t.Setenv("XDG_CONFIG_HOME", xdg)
 	cwd := t.TempDir()
 	target := t.TempDir()
 	chdir(t, cwd)
@@ -488,8 +492,13 @@ func TestPermitAllowAcceptsExplicitPath(t *testing.T) {
 	if stderr != "" {
 		t.Fatalf("stderr = %q, want empty", stderr)
 	}
-	if _, err := os.Stat(filepath.Join(target, ".hushline", "permitted")); err != nil {
-		t.Fatalf("permit marker not written for explicit path: %v", err)
+	if _, err := os.Stat(filepath.Join(target, ".hushline", "permitted")); err == nil {
+		t.Fatalf("permit marker must not be written inside target repository")
+	}
+	chdir(t, target)
+	statusCode, statusOut, _ := captureRun(t, []string{"permit", "status"})
+	if statusCode != 0 || !strings.Contains(statusOut, "permitted: true") {
+		t.Fatalf("permit status after explicit allow = (%d, %q), want permitted", statusCode, statusOut)
 	}
 }
 

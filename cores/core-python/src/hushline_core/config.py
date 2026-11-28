@@ -6,21 +6,24 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # HUSHLINE — profile config module
 
-"""Profile configuration: defaults, strict JSON parsing, and the
-defaults -> global -> local merge that the Go reference core performs.
+"""Profile configuration: defaults, strict JSON parsing, monotonic local merge,
+and user-scoped permit storage matching the Go reference core.
 
 The on-disk JSON uses the Go field names (``max_lines``, ``line_width``,
 ``strip_ansi``, ``preserve_errors``, ``require_permit``, ``mask_patterns``,
 ``silence_rules`` with ``name``/``pattern``/``replacement``). Unknown keys are
-rejected, mirroring Go's ``DisallowUnknownFields``.
+rejected, mirroring Go's ``DisallowUnknownFields``. Untrusted local repository
+profiles may only harden (tighten) security posture established by defaults and
+the user's global profile.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 
 _PROFILE_KEYS = frozenset(
@@ -72,8 +75,11 @@ def default_profile() -> Config:
         preserve_errors=True,
         require_permit=False,
         mask_patterns=(
-            r"AKIA[0-9A-Z]{16}",
-            r"sk-[a-zA-Z0-9]{20,}",
+            r"(?:AKIA|ASIA)[0-9A-Z]{16}",
+            r"sk-[a-zA-Z0-9_-]{20,}",
+            r"gh[pousr]_[A-Za-z0-9]{36,}",
+            r"github_pat_[A-Za-z0-9_]{22,}",
+            r"glpat-[A-Za-z0-9_-]{20,}",
         ),
         quiet_rules=(
             QuietRule(name="ci-trim", pattern=r"\n+", replacement=" "),
@@ -93,14 +99,18 @@ def _parse_rule(raw: object, source: str) -> QuietRule:
     name = raw.get("name", "")
     pattern = raw.get("pattern", "")
     replacement = raw.get("replacement", "")
-    if not isinstance(name, str) or not isinstance(pattern, str) or not isinstance(
-        replacement, str
+    if (
+        not isinstance(name, str)
+        or not isinstance(pattern, str)
+        or not isinstance(replacement, str)
     ):
         raise ProfileError(f"{source}: silence rule fields must be strings")
     return QuietRule(name=name, pattern=pattern, replacement=replacement)
 
 
-def _apply_patch(base: Config, raw: dict[str, object], source: str) -> Config:
+def _apply_patch(
+    base: Config, raw: dict[str, object], source: str, *, untrusted_local: bool = False
+) -> Config:
     """Merge one parsed profile file onto ``base`` using Go's patch rules."""
     unknown = set(raw) - _PROFILE_KEYS
     if unknown:
@@ -108,39 +118,57 @@ def _apply_patch(base: Config, raw: dict[str, object], source: str) -> Config:
             f"{source}: unknown field(s): {', '.join(sorted(unknown))}"
         )
 
-    changes: dict[str, object] = {}
+    max_output_lines = base.max_output_lines
+    max_line_width = base.max_line_width
+    strip_ansi = base.strip_ansi
+    preserve_errors = base.preserve_errors
+    require_permit = base.require_permit
+    mask_patterns = base.mask_patterns
+    quiet_rules = base.quiet_rules
 
     if "max_lines" in raw:
         value = raw["max_lines"]
         if not isinstance(value, int) or isinstance(value, bool):
             raise ProfileError(f"{source}: max_lines must be an integer")
-        if value > 0:
-            changes["max_output_lines"] = value
+        if value > 0 and (not untrusted_local or value < max_output_lines):
+            max_output_lines = value
 
     if "line_width" in raw:
         value = raw["line_width"]
         if not isinstance(value, int) or isinstance(value, bool):
             raise ProfileError(f"{source}: line_width must be an integer")
         if value >= 0:
-            changes["max_line_width"] = value
+            if not untrusted_local:
+                max_line_width = value
+            elif value > 0 and (max_line_width == 0 or value < max_line_width):
+                max_line_width = value
 
-    for key, attr in (
-        ("strip_ansi", "strip_ansi"),
-        ("preserve_errors", "preserve_errors"),
-        ("require_permit", "require_permit"),
-    ):
-        if key in raw:
-            value = raw[key]
-            if not isinstance(value, bool):
-                raise ProfileError(f"{source}: {key} must be a boolean")
-            changes[attr] = value
+    if "strip_ansi" in raw:
+        value = raw["strip_ansi"]
+        if not isinstance(value, bool):
+            raise ProfileError(f"{source}: strip_ansi must be a boolean")
+        if not untrusted_local or value:
+            strip_ansi = value
+
+    if "preserve_errors" in raw:
+        value = raw["preserve_errors"]
+        if not isinstance(value, bool):
+            raise ProfileError(f"{source}: preserve_errors must be a boolean")
+        preserve_errors = value
+
+    if "require_permit" in raw:
+        value = raw["require_permit"]
+        if not isinstance(value, bool):
+            raise ProfileError(f"{source}: require_permit must be a boolean")
+        if not untrusted_local or value:
+            require_permit = value
 
     if "mask_patterns" in raw:
         masks = raw["mask_patterns"]
         if not isinstance(masks, list) or not all(isinstance(m, str) for m in masks):
             raise ProfileError(f"{source}: mask_patterns must be a list of strings")
         if masks:
-            changes["mask_patterns"] = base.mask_patterns + tuple(masks)
+            mask_patterns = mask_patterns + tuple(masks)
 
     if "silence_rules" in raw:
         rules_raw = raw["silence_rules"]
@@ -148,9 +176,17 @@ def _apply_patch(base: Config, raw: dict[str, object], source: str) -> Config:
             raise ProfileError(f"{source}: silence_rules must be a list")
         parsed = tuple(_parse_rule(r, source) for r in rules_raw)
         if parsed:
-            changes["quiet_rules"] = base.quiet_rules + parsed
+            quiet_rules = quiet_rules + parsed
 
-    return replace(base, **changes)
+    return Config(
+        max_output_lines=max_output_lines,
+        max_line_width=max_line_width,
+        strip_ansi=strip_ansi,
+        preserve_errors=preserve_errors,
+        require_permit=require_permit,
+        mask_patterns=mask_patterns,
+        quiet_rules=quiet_rules,
+    )
 
 
 def _read_profile_file(path: Path) -> dict[str, object]:
@@ -165,15 +201,20 @@ def _read_profile_file(path: Path) -> dict[str, object]:
 
 
 def load_profile(cwd: str) -> Config:
-    """Load the effective profile: defaults -> global -> local."""
+    """Load the effective profile: defaults -> global -> local (monotonic)."""
     cfg = default_profile()
-    for path_str in (global_profile_path(), local_profile_path(cwd)):
+    for path_str, untrusted_local in (
+        (global_profile_path(), False),
+        (local_profile_path(cwd), True),
+    ):
         if not path_str:
             continue
         path = Path(path_str)
         if not path.exists():
             continue
-        cfg = _apply_patch(cfg, _read_profile_file(path), str(path))
+        cfg = _apply_patch(
+            cfg, _read_profile_file(path), str(path), untrusted_local=untrusted_local
+        )
     return cfg
 
 
@@ -224,6 +265,7 @@ def user_config_dir() -> str | None:
 
 
 def global_profile_path() -> str:
+    """Return the user's global profile path or an empty string if unavailable."""
     base = user_config_dir()
     if not base:
         return ""
@@ -231,19 +273,40 @@ def global_profile_path() -> str:
 
 
 def local_profile_path(cwd: str) -> str:
+    """Return the repository-local profile path under ``cwd``."""
     return str(Path(cwd) / ".hushline" / "profile.json")
 
 
+def _canonical_permit_target(cwd: str) -> str:
+    if not cwd.strip():
+        return ""
+    return os.path.realpath(os.path.abspath(cwd))
+
+
 def permit_marker_path(cwd: str) -> str:
-    return str(Path(cwd) / ".hushline" / "permitted")
+    """Return the user-scoped permit marker path for ``cwd``."""
+    base = user_config_dir()
+    if not base:
+        return ""
+    canonical = _canonical_permit_target(cwd)
+    if not canonical:
+        return ""
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return str(Path(base) / "hushline" / "permits" / f"{digest}.permit")
 
 
 def is_permitted(cwd: str) -> bool:
-    return Path(permit_marker_path(cwd)).exists()
+    """Return whether ``cwd`` has a permit marker in the user's permit store."""
+    marker = permit_marker_path(cwd)
+    return bool(marker) and Path(marker).exists()
 
 
 def mark_permitted(cwd: str) -> None:
-    marker = Path(permit_marker_path(cwd))
+    """Record a permit marker for ``cwd`` in the user's private permit store."""
+    marker_str = permit_marker_path(cwd)
+    if not marker_str:
+        raise OSError("could not resolve permit store path")
+    marker = Path(marker_str)
     marker.parent.mkdir(parents=True, exist_ok=True)
     try:
         os.chmod(marker.parent, 0o700)

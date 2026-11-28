@@ -8,10 +8,12 @@
 
 """Line shaping: ANSI stripping, secret redaction, and silence rewrites.
 
-Rules run in the same order as the Go core: ANSI escape removal first (when
-enabled), then each mask pattern replaced with ``***``, then the configured
-silence rules. Finally, if a positive line width is set, the line is truncated
-to that many bytes — matching Go's byte-slice truncation.
+Rules run in the same order as the Go core: fixed-point ECMA-48 ANSI escape
+removal first (when enabled), then each mask pattern replaced with ``***``,
+then the configured silence rules, followed by a post-rewrite ANSI fixed-point
+sweep (and secret re-mask if any escape was reassembled). Finally, if a
+positive line width is set, the line is truncated to at most that many UTF-8
+bytes on a rune boundary.
 """
 
 from __future__ import annotations
@@ -21,7 +23,9 @@ from dataclasses import dataclass
 
 from hushline_core.config import Config
 
-_ANSI_RE = re.compile(r"\x1b\[[0-9;]*[a-zA-Z]")
+_ANSI_RE = re.compile(
+    r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[PX^_][^\x1b]*\x1b\\|[ -/]+[0-~]|[0-OQ-WY-Z\\\x60-~])"
+)
 _MASK_REPLACEMENT = "***"
 
 
@@ -36,17 +40,51 @@ class _Rule:
     replacement: str
 
 
+def _strip_ansi_fixed_point(text: str) -> str:
+    """Strip ECMA-48 escape sequences repeatedly until no more match."""
+    out = text
+    while "\x1b" in out:
+        nxt = _ANSI_RE.sub("", out)
+        if nxt == out:
+            break
+        out = nxt
+    return out
+
+
+def _apply_rules(text: str, rules: list[_Rule]) -> str:
+    out = text
+    for rule in rules:
+        out = rule.pattern.sub(rule.replacement, out)
+    return out
+
+
 class Muter:
     """Applies the composed rule chain to a single line of text."""
 
-    def __init__(self, rules: list[_Rule], max_line_width: int) -> None:
-        self._rules = rules
+    def __init__(
+        self,
+        mask_rules: list[_Rule],
+        quiet_rules: list[_Rule],
+        *,
+        strip_ansi: bool,
+        max_line_width: int,
+    ) -> None:
+        self._mask_rules = mask_rules
+        self._quiet_rules = quiet_rules
+        self._strip_ansi = strip_ansi
         self._max_line_width = max_line_width
 
     def apply(self, text: str) -> str:
+        """Shape one line through ANSI stripping, redaction, silence, and width bounds."""
         out = text
-        for rule in self._rules:
-            out = rule.pattern.sub(rule.replacement, out)
+        if self._strip_ansi:
+            out = _strip_ansi_fixed_point(out)
+        out = _apply_rules(out, self._mask_rules)
+        out = _apply_rules(out, self._quiet_rules)
+        if self._strip_ansi and "\x1b" in out:
+            cleaned = _strip_ansi_fixed_point(out)
+            if cleaned != out:
+                out = _apply_rules(cleaned, self._mask_rules)
         if self._max_line_width > 0:
             out = _truncate(out, self._max_line_width)
         return out
@@ -58,13 +96,9 @@ def compose(cfg: Config) -> Muter:
     Raises :class:`MuterError` if any mask or silence pattern fails to compile,
     mirroring the Go core's refusal to run with an invalid profile.
     """
-    rules: list[_Rule] = []
-
-    if cfg.strip_ansi:
-        rules.append(_Rule(name="ansi", pattern=_ANSI_RE, replacement=""))
-
+    mask_rules: list[_Rule] = []
     for pattern in cfg.mask_patterns:
-        rules.append(
+        mask_rules.append(
             _Rule(
                 name="redact",
                 pattern=_compile(pattern, "invalid redact pattern"),
@@ -72,8 +106,9 @@ def compose(cfg: Config) -> Muter:
             )
         )
 
+    quiet_rules: list[_Rule] = []
     for rule in cfg.quiet_rules:
-        rules.append(
+        quiet_rules.append(
             _Rule(
                 name=rule.name,
                 pattern=_compile(rule.pattern, "invalid silence pattern"),
@@ -81,7 +116,12 @@ def compose(cfg: Config) -> Muter:
             )
         )
 
-    return Muter(rules, cfg.max_line_width)
+    return Muter(
+        mask_rules,
+        quiet_rules,
+        strip_ansi=cfg.strip_ansi,
+        max_line_width=cfg.max_line_width,
+    )
 
 
 def _compile(pattern: str, label: str) -> re.Pattern[str]:
@@ -92,14 +132,11 @@ def _compile(pattern: str, label: str) -> re.Pattern[str]:
 
 
 def _truncate(text: str, max_bytes: int) -> str:
-    """Truncate ``text`` to at most ``max_bytes`` UTF-8 bytes.
-
-    Go slices the raw byte buffer (``input[:max]``); we bound by byte length the
-    same way but decode back with ``errors="ignore"`` so a cut that lands inside
-    a multi-byte rune never emits invalid UTF-8. Only called with a positive
-    ``max_bytes`` (the caller guards on a positive line width).
-    """
+    """Truncate ``text`` to at most ``max_bytes`` UTF-8 bytes on a rune boundary."""
     encoded = text.encode("utf-8")
     if len(encoded) <= max_bytes:
         return text
-    return encoded[:max_bytes].decode("utf-8", errors="ignore")
+    end = max_bytes
+    while end > 0 and (encoded[end] & 0xC0) == 0x80:
+        end -= 1
+    return encoded[:end].decode("utf-8")

@@ -313,22 +313,43 @@ fn default_profile_matches_reference() {
     let cfg = config::default_profile();
     assert_eq!(cfg.max_output_lines, 2000);
     assert!(cfg.strip_ansi);
-    assert_eq!(cfg.mask_patterns.len(), 2);
+    assert_eq!(cfg.mask_patterns.len(), 5);
     assert_eq!(cfg.quiet_rules[0].name, "ci-trim");
 }
 
 #[test]
-fn merge_overrides_and_appends() {
+fn merge_hardens_monotonically_and_appends() {
     let ws = workspace();
+    let global = config::global_profile_path().unwrap();
+    fs::create_dir_all(global.parent().unwrap()).unwrap();
+    fs::write(
+        &global,
+        r#"{"max_lines": 100, "line_width": 80, "strip_ansi": true, "require_permit": true}"#,
+    )
+    .unwrap();
     write_local_profile(
         &ws.work,
-        r#"{"max_lines": 50, "strip_ansi": false, "mask_patterns": ["X"], "silence_rules": [{"name":"n","pattern":"a","replacement":"b"}]}"#,
+        r#"{"max_lines": 9999, "line_width": 0, "strip_ansi": false, "require_permit": false, "mask_patterns": ["X"], "silence_rules": [{"name":"n","pattern":"a","replacement":"b"}]}"#,
     );
     let cfg = config::load_profile(&ws.work).unwrap();
-    assert_eq!(cfg.max_output_lines, 50);
-    assert!(!cfg.strip_ansi);
-    assert_eq!(cfg.mask_patterns.len(), 3);
+    assert_eq!(cfg.max_output_lines, 100);
+    assert_eq!(cfg.max_line_width, 80);
+    assert!(cfg.strip_ansi);
+    assert!(cfg.require_permit);
+    assert_eq!(cfg.mask_patterns.len(), 6);
     assert_eq!(cfg.quiet_rules.len(), 3);
+
+    // Local profile CAN tighten below global ceilings.
+    write_local_profile(&ws.work, r#"{"max_lines": 50, "line_width": 40}"#);
+    let tightened = config::load_profile(&ws.work).unwrap();
+    assert_eq!(tightened.max_output_lines, 50);
+    assert_eq!(tightened.max_line_width, 40);
+
+    // Repo-committed .hushline/permitted must NOT grant permission.
+    let fake_permit = ws.work.join(".hushline").join("permitted");
+    fs::create_dir_all(fake_permit.parent().unwrap()).unwrap();
+    fs::write(&fake_permit, "ok\n").unwrap();
+    assert!(!config::is_permitted(&ws.work));
 }
 
 #[test]
@@ -341,7 +362,7 @@ fn merge_ignores_zero_and_negative_and_empty_lists() {
     let cfg = config::load_profile(&ws.work).unwrap();
     assert_eq!(cfg.max_output_lines, 2000);
     assert_eq!(cfg.max_line_width, 0);
-    assert_eq!(cfg.mask_patterns.len(), 2);
+    assert_eq!(cfg.mask_patterns.len(), 5);
 }
 
 #[test]
@@ -362,6 +383,39 @@ fn muter_redacts_and_strips_ansi() {
     assert!(out.contains("***"));
     assert!(!out.contains('\x1b'));
     assert!(!out.contains("   "));
+
+    assert_eq!(m.apply("\x1b[\x1b[0m31mred\x1b[0m"), "red");
+    assert_eq!(
+        m.apply("sk-abcdefghij\x1b[\x1b[0m0mklmnopqrstuvwxyz"),
+        "***"
+    );
+    assert_eq!(
+        m.apply("\x1b[?25l\x1b]0;title\x07\x1b]8;;https://example.test\x1b\\link\x1b]8;;\x1b\\\x1bP1$r\x1b\\\x1b(B\x1b7ok\x1b8"),
+        "linkok"
+    );
+    assert_eq!(m.apply("keep\x1b"), "keep\x1b");
+    for tok in [
+        "ASIA0123456789ABCDEF".to_string(),
+        "sk-proj-abc123_def456_ghi7890".to_string(),
+        "sk-ant-api03-abcdefghijklmnopqrstuvwx".to_string(),
+        format!("ghp_{}", "a".repeat(36)),
+        format!("github_pat_{}", "B".repeat(22)),
+        format!("glpat-{}", "c".repeat(20)),
+    ] {
+        assert_eq!(m.apply(&format!("leak={} end", tok)), "leak=*** end");
+    }
+}
+
+#[test]
+fn muter_post_silence_ansi_reassembly_is_stripped_and_remasked() {
+    let mut cfg = config::default_profile();
+    cfg.quiet_rules.push(QuietRule {
+        name: "inject".into(),
+        pattern: r"\|SPLIT\|".into(),
+        replacement: "\x1b[31m".into(),
+    });
+    let m = muter::compose(&cfg).unwrap();
+    assert_eq!(m.apply("sk-abcdefghij|SPLIT|klmnopqrstuvwxyz"), "***");
 }
 
 #[test]

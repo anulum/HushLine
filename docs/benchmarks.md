@@ -36,16 +36,17 @@ Results are written to `benchmarks/results/core_latency.json`.
 
 ## Results
 
-Measured on an 11th Gen Intel Core i5-11600K @ 3.90 GHz (12 logical cores),
-20,000-line workload, 7 repetitions, median wall-clock time. Cross-core output
-parity: **identical**.
+Measured on an Intel(R) Xeon(R) CPU E5-2640 0 @ 2.50GHz (24 logical cores),
+20,000-line workload (1,036,890 bytes), 7 repetitions, median wall-clock time
+(including fixed-point ECMA-48 ANSI stripping and the five default secret mask
+patterns). Cross-core output parity: **identical**.
 
-| Core   | Median  | Throughput | Relative |
-|--------|--------:|-----------:|---------:|
-| Rust   | 5.07 ms | 204.7 MB/s | 1.0×     |
-| Go     | 12.85 ms |  80.7 MB/s | 2.5×     |
-| Node   | 52.94 ms |  19.6 MB/s | 10.4×    |
-| Python | 59.85 ms |  17.3 MB/s | 11.8×    |
+| Core   | Median    | Throughput | Relative |
+|--------|----------:|-----------:|---------:|
+| Rust   | 12.01 ms  |  86.35 MB/s | 1.0×     |
+| Go     | 22.19 ms  |  46.73 MB/s | 1.8×     |
+| Python | 115.33 ms |   8.99 MB/s | 9.6×     |
+| Node   | 328.03 ms |   3.16 MB/s | 27.3×    |
 
 "Relative" is the median time divided by the fastest core's median.
 

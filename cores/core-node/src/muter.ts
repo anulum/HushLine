@@ -7,13 +7,16 @@
 // HUSHLINE — muter support utilities
 
 // Line shaping: ANSI stripping, secret redaction, and silence rewrites.
-// Rules run in the same order as the Go core: ANSI removal first (when enabled),
-// then each mask pattern replaced with "***", then the configured silence rules.
-// Finally, a positive line width truncates the line to that many UTF-8 bytes.
+// Rules run in the same order as the Go core: fixed-point ECMA-48 ANSI removal
+// first (when enabled), then each mask pattern replaced with "***", then the
+// configured silence rules, followed by a post-rewrite ANSI sweep (and secret
+// re-mask if any escape was reassembled). Finally, a positive line width
+// truncates the line to at most that many UTF-8 bytes on a rune boundary.
 
 import { Config } from "./config";
 
-const ANSI_PATTERN = "\\x1b\\[[0-9;]*[a-zA-Z]";
+const ANSI_PATTERN =
+  "\\x1b(?:\\[[0-?]*[ -/]*[@-~]|\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\)|[PX^_][^\\x1b]*\\x1b\\\\|[ -/]+[0-~]|[0-OQ-WY-Z\\\\\\x60-~])";
 const MASK_REPLACEMENT = "***";
 
 interface Rule {
@@ -24,18 +27,49 @@ interface Rule {
 export class MuterError extends Error {}
 
 export class Muter {
-  private readonly rules: Rule[];
+  private readonly stripAnsi: boolean;
+  private readonly ansiRe: RegExp;
+  private readonly maskRules: Rule[];
+  private readonly quietRules: Rule[];
   private readonly maxLineWidth: number;
 
-  constructor(rules: Rule[], maxLineWidth: number) {
-    this.rules = rules;
+  constructor(maskRules: Rule[], quietRules: Rule[], stripAnsi: boolean, maxLineWidth: number) {
+    this.stripAnsi = stripAnsi;
+    this.ansiRe = new RegExp(ANSI_PATTERN, "g");
+    this.maskRules = maskRules;
+    this.quietRules = quietRules;
     this.maxLineWidth = maxLineWidth;
   }
 
-  apply(line: string): string {
+  private stripAnsiFixedPoint(line: string): string {
     let out = line;
-    for (const rule of this.rules) {
+    while (out.includes("\x1b")) {
+      const next = out.replace(this.ansiRe, "");
+      if (next === out) {
+        break;
+      }
+      out = next;
+    }
+    return out;
+  }
+
+  private static applyRules(line: string, rules: Rule[]): string {
+    let out = line;
+    for (const rule of rules) {
       out = out.replace(rule.pattern, rule.replacement);
+    }
+    return out;
+  }
+
+  apply(line: string): string {
+    let out = this.stripAnsi ? this.stripAnsiFixedPoint(line) : line;
+    out = Muter.applyRules(out, this.maskRules);
+    out = Muter.applyRules(out, this.quietRules);
+    if (this.stripAnsi && out.includes("\x1b")) {
+      const cleaned = this.stripAnsiFixedPoint(out);
+      if (cleaned !== out) {
+        out = Muter.applyRules(cleaned, this.maskRules);
+      }
     }
     if (this.maxLineWidth > 0) {
       out = truncateBytes(out, this.maxLineWidth);
@@ -45,19 +79,23 @@ export class Muter {
 }
 
 export function compose(cfg: Config): Muter {
-  const rules: Rule[] = [];
-
-  if (cfg.stripAnsi) {
-    rules.push({ pattern: compile(ANSI_PATTERN, "invalid redact pattern"), replacement: "" });
-  }
+  const maskRules: Rule[] = [];
   for (const pattern of cfg.maskPatterns) {
-    rules.push({ pattern: compile(pattern, "invalid redact pattern"), replacement: MASK_REPLACEMENT });
-  }
-  for (const rule of cfg.quietRules) {
-    rules.push({ pattern: compile(rule.pattern, "invalid silence pattern"), replacement: rule.replacement });
+    maskRules.push({
+      pattern: compile(pattern, "invalid redact pattern"),
+      replacement: MASK_REPLACEMENT,
+    });
   }
 
-  return new Muter(rules, cfg.maxLineWidth);
+  const quietRules: Rule[] = [];
+  for (const rule of cfg.quietRules) {
+    quietRules.push({
+      pattern: compile(rule.pattern, "invalid silence pattern"),
+      replacement: rule.replacement,
+    });
+  }
+
+  return new Muter(maskRules, quietRules, cfg.stripAnsi, cfg.maxLineWidth);
 }
 
 function compile(pattern: string, label: string): RegExp {

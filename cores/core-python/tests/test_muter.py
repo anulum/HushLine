@@ -35,6 +35,43 @@ def test_strip_ansi_disabled_keeps_escapes() -> None:
 def test_aws_key_redacted() -> None:
     m = muter_mod.compose(default_profile())
     assert "AKIA" not in m.apply("AKIA0123456789ABCDEF")
+    assert "ASIA" not in m.apply("ASIA0123456789ABCDEF")
+
+
+def test_nested_ansi_ecma48_and_modern_provider_tokens_redacted() -> None:
+    m = muter_mod.compose(default_profile())
+    assert m.apply("\x1b[\x1b[0m31mred\x1b[0m") == "red"
+    assert m.apply("sk-abcdefghij\x1b[\x1b[0m0mklmnopqrstuvwxyz") == "***"
+    assert (
+        m.apply(
+            "\x1b[?25l\x1b]0;title\x07\x1b]8;;https://example.test\x1b\\link\x1b]8;;\x1b\\\x1bP1$r\x1b\\\x1b(B\x1b7ok\x1b8"
+        )
+        == "linkok"
+    )
+    assert m.apply("keep\x1b") == "keep\x1b"
+    for token in (
+        "sk-proj-abc123_def456_ghi7890",
+        "sk-ant-api03-abcdefghijklmnopqrstuvwx",
+        "ghp_" + "a" * 36,
+        "github_pat_" + "B" * 22,
+        "glpat-" + "c" * 20,
+    ):
+        assert m.apply(f"leak={token} end") == "leak=*** end"
+
+
+def test_post_silence_ansi_reassembly_is_stripped_and_remasked() -> None:
+    cfg = default_profile()
+    cfg = Config(
+        max_output_lines=cfg.max_output_lines,
+        max_line_width=cfg.max_line_width,
+        strip_ansi=True,
+        preserve_errors=True,
+        require_permit=False,
+        mask_patterns=cfg.mask_patterns,
+        quiet_rules=cfg.quiet_rules
+        + (QuietRule(name="inject", pattern=r"\|SPLIT\|", replacement="\x1b[31m"),),
+    )
+    assert muter_mod.compose(cfg).apply("sk-abcdefghij|SPLIT|klmnopqrstuvwxyz") == "***"
 
 
 def test_rules_apply_in_order() -> None:

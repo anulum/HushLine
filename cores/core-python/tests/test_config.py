@@ -31,7 +31,13 @@ def test_default_profile_matches_go_reference() -> None:
     assert cfg.strip_ansi is True
     assert cfg.preserve_errors is True
     assert cfg.require_permit is False
-    assert cfg.mask_patterns == (r"AKIA[0-9A-Z]{16}", r"sk-[a-zA-Z0-9]{20,}")
+    assert cfg.mask_patterns == (
+        r"(?:AKIA|ASIA)[0-9A-Z]{16}",
+        r"sk-[a-zA-Z0-9_-]{20,}",
+        r"gh[pousr]_[A-Za-z0-9]{36,}",
+        r"github_pat_[A-Za-z0-9_]{22,}",
+        r"glpat-[A-Za-z0-9_-]{20,}",
+    )
     assert [r.name for r in cfg.quiet_rules] == ["ci-trim", "collapse-space"]
 
 
@@ -41,7 +47,7 @@ def test_load_profile_no_files_returns_defaults(tmp_path, monkeypatch) -> None:
     assert cfg == config.default_profile()
 
 
-def test_local_overrides_and_appends(tmp_path, monkeypatch) -> None:
+def test_local_hardens_monotonically_and_appends(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
     work = tmp_path / "work"
     _write(
@@ -59,24 +65,46 @@ def test_local_overrides_and_appends(tmp_path, monkeypatch) -> None:
     cfg = config.load_profile(str(work))
     assert cfg.max_output_lines == 50
     assert cfg.max_line_width == 80
-    assert cfg.strip_ansi is False
+    # Untrusted local profile cannot disable default strip_ansi=True.
+    assert cfg.strip_ansi is True
     assert cfg.preserve_errors is False
     assert cfg.require_permit is True
     # masks and rules append onto the defaults, never replace them.
     assert cfg.mask_patterns[-1] == "EXTRA[0-9]+"
-    assert len(cfg.mask_patterns) == 3
+    assert len(cfg.mask_patterns) == len(config.default_profile().mask_patterns) + 1
     assert cfg.quiet_rules[-1].name == "x"
     assert len(cfg.quiet_rules) == 3
 
 
-def test_global_then_local_merge_order(tmp_path, monkeypatch) -> None:
+def test_global_then_local_monotonic_security_ceiling(tmp_path, monkeypatch) -> None:
     xdg = tmp_path / "xdg"
     monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg))
-    _write(xdg / "hushline" / "profile.json", {"max_lines": 10})
+    _write(
+        xdg / "hushline" / "profile.json",
+        {"max_lines": 100, "line_width": 80, "strip_ansi": True, "require_permit": True},
+    )
     work = tmp_path / "work"
-    _write(work / ".hushline" / "profile.json", {"max_lines": 20})
+    # Local profile attempts to weaken every global ceiling.
+    _write(
+        work / ".hushline" / "profile.json",
+        {"max_lines": 9999, "line_width": 0, "strip_ansi": False, "require_permit": False},
+    )
     cfg = config.load_profile(str(work))
-    assert cfg.max_output_lines == 20
+    assert cfg.max_output_lines == 100
+    assert cfg.max_line_width == 80
+    assert cfg.strip_ansi is True
+    assert cfg.require_permit is True
+
+    # Local profile CAN tighten below global ceilings.
+    _write(work / ".hushline" / "profile.json", {"max_lines": 20, "line_width": 40})
+    tightened = config.load_profile(str(work))
+    assert tightened.max_output_lines == 20
+    assert tightened.max_line_width == 40
+
+    # Global profile retains authority to disable strip_ansi explicitly.
+    _write(xdg / "hushline" / "profile.json", {"strip_ansi": False})
+    (work / ".hushline" / "profile.json").unlink()
+    assert config.load_profile(str(work)).strip_ansi is False
 
 
 def test_zero_max_lines_and_negative_line_width_are_ignored(tmp_path, monkeypatch) -> None:
@@ -121,6 +149,8 @@ def test_empty_global_path_is_skipped(tmp_path, monkeypatch) -> None:
         ({"max_lines": True}, "max_lines must be an integer"),
         ({"line_width": "x"}, "line_width must be an integer"),
         ({"strip_ansi": "x"}, "strip_ansi must be a boolean"),
+        ({"preserve_errors": "x"}, "preserve_errors must be a boolean"),
+        ({"require_permit": "x"}, "require_permit must be a boolean"),
         ({"mask_patterns": "x"}, "mask_patterns must be a list"),
         ({"mask_patterns": [1]}, "mask_patterns must be a list"),
         ({"silence_rules": "x"}, "silence_rules must be a list"),
@@ -199,17 +229,36 @@ def test_write_profile_tolerates_chmod_failure(tmp_path, monkeypatch) -> None:
     assert target.exists()
 
 
-def test_permit_round_trip_and_chmod_failure(tmp_path, monkeypatch) -> None:
-    work = str(tmp_path / "work")
-    assert config.is_permitted(work) is False
-    config.mark_permitted(work)
-    assert config.is_permitted(work) is True
-    assert Path(config.permit_marker_path(work)).read_text() == "ok\n"
+def test_permit_round_trip_user_scoped_and_chmod_failure(tmp_path, monkeypatch) -> None:
+    xdg = tmp_path / "xdg"
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg))
+    work = tmp_path / "work"
+    work.mkdir()
+
+    # An attacker-committed .hushline/permitted inside the repo must NOT grant permission.
+    repo_fake = work / ".hushline" / "permitted"
+    repo_fake.parent.mkdir(parents=True, exist_ok=True)
+    repo_fake.write_text("ok\n", encoding="utf-8")
+    assert config.is_permitted(str(work)) is False
+
+    config.mark_permitted(str(work))
+    assert config.is_permitted(str(work)) is True
+    marker = Path(config.permit_marker_path(str(work)))
+    assert marker.is_relative_to(xdg / "hushline" / "permits")
+    assert marker.read_text(encoding="utf-8") == "ok\n"
 
     monkeypatch.setattr(config.os, "chmod", lambda *a, **k: (_ for _ in ()).throw(OSError()))
     other = str(tmp_path / "other")
     config.mark_permitted(other)  # must not raise despite chmod failure
     assert config.is_permitted(other) is True
+
+    # Fail closed when user config dir is unavailable or path is blank.
+    assert config.permit_marker_path("   ") == ""
+    monkeypatch.setattr(config, "user_config_dir", lambda: None)
+    assert config.permit_marker_path(str(work)) == ""
+    assert config.is_permitted(str(work)) is False
+    with pytest.raises(OSError, match="permit store"):
+        config.mark_permitted(str(work))
 
 
 def test_user_config_dir_linux_xdg(monkeypatch) -> None:

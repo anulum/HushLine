@@ -235,21 +235,41 @@ test("default profile matches reference", () => {
   const cfg = config.defaultProfile();
   assert.equal(cfg.maxOutputLines, 2000);
   assert.equal(cfg.stripAnsi, true);
-  assert.equal(cfg.maskPatterns.length, 2);
+  assert.equal(cfg.maskPatterns.length, 5);
   assert.equal(cfg.quietRules[0].name, "ci-trim");
 });
 
-test("merge overrides and appends", () => {
+test("merge hardens monotonically and appends", () => {
   const work = workspace();
+  const globalPath = config.globalProfilePath();
+  fs.mkdirSync(path.dirname(globalPath), { recursive: true });
+  fs.writeFileSync(
+    globalPath,
+    '{"max_lines": 100, "line_width": 80, "strip_ansi": true, "require_permit": true}',
+  );
   writeLocalProfile(
     work,
-    '{"max_lines": 50, "strip_ansi": false, "mask_patterns": ["X"], "silence_rules": [{"name":"n","pattern":"a","replacement":"b"}]}',
+    '{"max_lines": 9999, "line_width": 0, "strip_ansi": false, "require_permit": false, "mask_patterns": ["X"], "silence_rules": [{"name":"n","pattern":"a","replacement":"b"}]}',
   );
   const cfg = config.loadProfile(work);
-  assert.equal(cfg.maxOutputLines, 50);
-  assert.equal(cfg.stripAnsi, false);
-  assert.equal(cfg.maskPatterns.length, 3);
+  assert.equal(cfg.maxOutputLines, 100);
+  assert.equal(cfg.maxLineWidth, 80);
+  assert.equal(cfg.stripAnsi, true);
+  assert.equal(cfg.requirePermit, true);
+  assert.equal(cfg.maskPatterns.length, 6);
   assert.equal(cfg.quietRules.length, 3);
+
+  // Local profile CAN tighten below global ceilings.
+  writeLocalProfile(work, '{"max_lines": 50, "line_width": 40}');
+  const tightened = config.loadProfile(work);
+  assert.equal(tightened.maxOutputLines, 50);
+  assert.equal(tightened.maxLineWidth, 40);
+
+  // Repo-committed .hushline/permitted must NOT grant permission.
+  const fakePermit = path.join(work, ".hushline", "permitted");
+  fs.mkdirSync(path.dirname(fakePermit), { recursive: true });
+  fs.writeFileSync(fakePermit, "ok\n");
+  assert.equal(config.isPermitted(work), false);
 });
 
 test("merge ignores zero negative and empty lists", () => {
@@ -258,7 +278,7 @@ test("merge ignores zero negative and empty lists", () => {
   const cfg = config.loadProfile(work);
   assert.equal(cfg.maxOutputLines, 2000);
   assert.equal(cfg.maxLineWidth, 0);
-  assert.equal(cfg.maskPatterns.length, 2);
+  assert.equal(cfg.maskPatterns.length, 5);
 });
 
 test("strict parse rejects unknown key", () => {
@@ -276,6 +296,32 @@ test("muter redacts and strips ansi", () => {
   assert.ok(out.includes("***"));
   assert.ok(!out.includes("\x1b"));
   assert.ok(!out.includes("   "));
+
+  assert.equal(m.apply("\x1b[\x1b[0m31mred\x1b[0m"), "red");
+  assert.equal(m.apply("sk-abcdefghij\x1b[\x1b[0m0mklmnopqrstuvwxyz"), "***");
+  assert.equal(
+    m.apply(
+      "\x1b[?25l\x1b]0;title\x07\x1b]8;;https://example.test\x1b\\link\x1b]8;;\x1b\\\x1bP1$r\x1b\\\x1b(B\x1b7ok\x1b8",
+    ),
+    "linkok",
+  );
+  assert.equal(m.apply("keep\x1b"), "keep\x1b");
+  for (const tok of [
+    "ASIA0123456789ABCDEF",
+    "sk-proj-abc123_def456_ghi7890",
+    "sk-ant-api03-abcdefghijklmnopqrstuvwx",
+    "ghp_" + "a".repeat(36),
+    "github_pat_" + "B".repeat(22),
+    "glpat-" + "c".repeat(20),
+  ]) {
+    assert.equal(m.apply(`leak=${tok} end`), "leak=*** end");
+  }
+});
+
+test("muter post silence ansi reassembly is stripped and remasked", () => {
+  const cfg = config.defaultProfile();
+  cfg.quietRules.push({ name: "inject", pattern: "\\|SPLIT\\|", replacement: "\x1b[31m" });
+  assert.equal(muter.compose(cfg).apply("sk-abcdefghij|SPLIT|klmnopqrstuvwxyz"), "***");
 });
 
 test("muter order and truncation", () => {

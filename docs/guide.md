@@ -15,10 +15,15 @@
 
 ### Output filters
 
-- ANSI control codes are removed by default.
-- Patterns from `mask_patterns` are replaced with `***`.
+- ECMA-48 ANSI control sequences (CSI, OSC, DCS/SOS/PM/APC, charset designators,
+  and 2-byte escapes) are removed to a fixed point by default, including after
+  silence rewrites so nested or reassembled escapes cannot bypass redaction.
+- Patterns from `mask_patterns` (including AWS `AKIA`/`ASIA`, `sk-*` API keys,
+  GitHub classic/fine-grained tokens, and GitLab PATs by default) are replaced
+  with `***`.
 - `silence_rules` are regex replacement operations applied in configured order.
-- `line_width` truncates lines above the configured maximum.
+- `line_width` truncates lines to at most the configured UTF-8 byte ceiling on
+  a valid character boundary across all four cores.
 - `max_lines` truncates output stream after the configured number of lines.
 
 ### Error path behavior
@@ -26,13 +31,21 @@
 If `preserve_errors` is true, stderr is passed through the same line muting pipeline.
 If false, stderr is consumed but dropped.
 
-### Permit enforcement
+### Profile trust boundary and permit enforcement
 
-When `require_permit` is true, command execution is blocked unless the current
-directory has `.hushline/permitted` present.
+Global profiles (`$XDG_CONFIG_HOME/hushline/profile.json`) hold full user
+authority. Repository-local profiles (`<cwd>/.hushline/profile.json`) are
+applied monotonically: they may append mask or silence rules and tighten
+`max_lines`, `line_width`, `strip_ansi`, or `require_permit`, but cannot relax
+security controls set by defaults or the user's global profile.
 
-`permit allow` writes the marker at the provided path or current directory by
-default. `permit status` reports marker presence.
+When `require_permit` is true, command execution is blocked unless the
+canonical target directory has a permit marker in the user's private permit
+store (`$XDG_CONFIG_HOME/hushline/permits/<sha256>.permit`). Files committed
+inside a repository (such as `.hushline/permitted`) are never trusted.
+
+`permit allow` writes the user-scoped permit marker for the provided path or
+current directory by default. `permit status` reports marker presence.
 
 ## Runtime paths
 
@@ -40,13 +53,13 @@ Global profile:
 
 `$XDG_CONFIG_HOME/hushline/profile.json`
 
-Local profile:
+Local profile (monotonic hardening only):
 
 `<cwd>/.hushline/profile.json`
 
-Permit marker:
+Permit store:
 
-`<cwd>/.hushline/permitted`
+`$XDG_CONFIG_HOME/hushline/permits/<sha256(canonical_path)>.permit`
 
 ## CLI options reference
 

@@ -11,6 +11,8 @@ package muter
 import (
 	"fmt"
 	"regexp"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/local/hushline/pkg/hushline/config"
 )
@@ -22,49 +24,76 @@ type QuietPattern struct {
 }
 
 type Muter struct {
-	rules        []QuietPattern
+	stripANSI    bool
+	maskRules    []QuietPattern
+	quietRules   []QuietPattern
 	maxLineWidth int
 }
 
+// ansiRe strips ECMA-48 escape sequences:
+//   - CSI: ESC [ params intermediates final
+//   - OSC: ESC ] payload (BEL | ST)
+//   - DCS/SOS/PM/APC: ESC [PX^_] payload ST
+//   - nF charset/designator sequences: ESC intermediates+ final
+//   - 2-byte ESC sequences excluding multi-byte introducers (P, X, [, ], ^, _)
+var ansiRe = regexp.MustCompile(
+	"\x1b(?:\\[[0-?]*[ -/]*[@-~]|\\][^\x07\x1b]*(?:\x07|\x1b\\\\)|[PX^_][^\x1b]*\x1b\\\\|[ -/]+[0-~]|[0-OQ-WY-Z\\\\\x60-~])",
+)
+
 func Compose(cfg config.Config) (*Muter, error) {
 	r := Muter{
+		stripANSI:    cfg.StripANSI,
 		maxLineWidth: cfg.MaxLineWidth,
 	}
 
-	rules := make([]QuietPattern, 0, 2+len(cfg.MaskPatterns)+len(cfg.QuietRules))
-	if cfg.StripANSI {
-		rules = append(rules, QuietPattern{
-			Name:        "ansi",
-			Pattern:     ansiRe,
-			Replacement: "",
-		})
-	}
-
+	maskRules := make([]QuietPattern, 0, len(cfg.MaskPatterns))
 	for _, pattern := range cfg.MaskPatterns {
 		expr, err := regexp.Compile(pattern)
 		if err != nil {
 			return nil, fmt.Errorf("invalid redact pattern %q: %w", pattern, err)
 		}
-		rules = append(rules, QuietPattern{
+		maskRules = append(maskRules, QuietPattern{
 			Name:        "redact",
 			Pattern:     expr,
 			Replacement: "***",
 		})
 	}
 
+	quietRules := make([]QuietPattern, 0, len(cfg.QuietRules))
 	for _, rr := range cfg.QuietRules {
 		expr, err := regexp.Compile(rr.Pattern)
 		if err != nil {
 			return nil, fmt.Errorf("invalid silence pattern %q: %w", rr.Pattern, err)
 		}
-		rules = append(rules, QuietPattern{
+		quietRules = append(quietRules, QuietPattern{
 			Name:        rr.Name,
 			Pattern:     expr,
 			Replacement: rr.Replacement,
 		})
 	}
-	r.rules = rules
+	r.maskRules = maskRules
+	r.quietRules = quietRules
 	return &r, nil
+}
+
+func stripANSIFixedPoint(input string) string {
+	out := input
+	for strings.IndexByte(out, '\x1b') >= 0 {
+		next := ansiRe.ReplaceAllString(out, "")
+		if next == out {
+			break
+		}
+		out = next
+	}
+	return out
+}
+
+func applyRules(input string, rules []QuietPattern) string {
+	out := input
+	for _, r := range rules {
+		out = r.Pattern.ReplaceAllString(out, r.Replacement)
+	}
+	return out
 }
 
 func (f *Muter) Apply(input string) string {
@@ -72,24 +101,31 @@ func (f *Muter) Apply(input string) string {
 		return input
 	}
 	out := input
-	for _, r := range f.rules {
-		out = r.Pattern.ReplaceAllString(out, r.Replacement)
+	if f.stripANSI {
+		out = stripANSIFixedPoint(out)
 	}
-	// ansi already included as a first rule but preserve clarity for intent
+	out = applyRules(out, f.maskRules)
+	out = applyRules(out, f.quietRules)
+	if f.stripANSI && strings.IndexByte(out, '\x1b') >= 0 {
+		cleaned := stripANSIFixedPoint(out)
+		if cleaned != out {
+			out = applyRules(cleaned, f.maskRules)
+		}
+	}
 	if f.maxLineWidth > 0 {
 		out = truncate(out, f.maxLineWidth)
 	}
 	return out
 }
 
-var ansiRe = regexp.MustCompile(`\x1b\[[0-9;]*[a-zA-Z]`)
-
+// truncate caps input to at most max UTF-8 bytes without splitting a multi-byte rune.
 func truncate(input string, max int) string {
-	if max <= 0 {
+	if max <= 0 || len(input) <= max {
 		return input
 	}
-	if len(input) <= max {
-		return input
+	end := max
+	for end > 0 && !utf8.RuneStart(input[end]) {
+		end--
 	}
-	return input[:max]
+	return input[:end]
 }
