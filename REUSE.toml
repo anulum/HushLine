@@ -75,6 +75,8 @@ path = [
   "CITATION.cff",
   "**/.keep",
   "**/*.lock",
+  "cores/core-python/requirements/*.in",
+  "cores/core-python/requirements/*.txt",
 ]
 SPDX-FileCopyrightText = "2020-2026 Miroslav Šotek"
 SPDX-License-Identifier = "AGPL-3.0-or-later"

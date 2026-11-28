@@ -34,6 +34,10 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 - Hardened `action.yml` to build the Go binary inside `${{ github.action_path }}`
   with `GOWORK=off` and to frame `GITHUB_OUTPUT` values with a per-invocation
   random delimiter verified absent from command output.
+- Expanded `SECURITY.md` with supported versions, explicit private reporting
+  routes (`protoscience@anulum.li` and GitHub Security Advisories), a 72-hour
+  acknowledgement SLA, consumer-side artefact verification commands, and an
+  explicit reproducible-build scope statement.
 
 ### Added
 
@@ -44,36 +48,69 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
   truncation, idempotence, and `--` flag-barrier preservation.
 - Aligned Python, Rust, and Node CLI flag parsers with Go's `flag` package on
   three-dash syntax, empty flag names, and signed 64-bit integer bounds.
-- Python core (`hushline_core`): full implementation of the command contract,
-  stdlib only, with a complete test suite.
-- Rust core: full implementation of the command contract with unit and
-  integration tests.
-- Node core: full implementation of the command contract with a `node --test`
-  suite.
-- Side-by-side core benchmarks with a committed results file.
-- `LICENSE`, `LICENSES/AGPL-3.0-or-later.txt`, and `REUSE.toml` for REUSE
-  compliance.
-- `CITATION.cff`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, and this changelog.
-- OpenSSF Scorecard workflow and README status badges.
 - A blocking advisory audit of every committed dependency lock in CI
   (`lock-audit` job: `npm audit` for the Node core, `cargo audit` for the Rust
   core, `pip-audit` for the Python tooling locks), with control locks that must
   fail the audit and a policy test that pins the audit commands.
 - Hash-locked Python tooling for CI and publishing
-  (`cores/core-python/requirements/`), and a Dependabot configuration.
+  (`cores/core-python/requirements/`), a Dependabot configuration, and REUSE
+  annotations covering the requirements lock inputs and locks.
+- Text and data mining reservation (EU DSM Art. 4(3)).
+
+### Changed
+
+- Unified the Rust and Node package names to `hushline` on crates.io and npm.
+- Every external GitHub Action is pinned by commit hash; a policy test refuses
+  tag and branch references and `pip install` without hashes.
+- Rust core lock: `regex` 1.13.1, `serde` 1.0.229, `serde_json` 1.0.154.
+- Node dev lock: `@types/node` 22.20.5; Python tooling locks: `certifi`
+  2026.10.23, `filelock` 4.2.10, `pytest` 9.2.0.
+- Workflows: every pinned action updated to its current release (`checkout`
+  7.0.1, `setup-go` 7.0.0, `setup-node` 7.0.0, `setup-python` 7.0.0,
+  `upload-artifact` 7.0.1, `codecov-action` 7.1.1, `scorecard-action` 2.4.4,
+  `codeql-action` 4.38.2, `gh-action-pypi-publish` 1.14.2, `install-action`
+  2.87.26).
+- Updated `CITATION.cff` and this changelog to align with all tagged releases
+  through `v0.1.7`.
+
+## [0.1.7] - 2026-06-20
+
+### Added
+
+- GitHub Action self-test workflow (`.github/workflows/action-selftest.yml`)
+  exercising the composite action end to end.
+- Exposed the shaped command output via the GitHub Action `output` step output.
+
+## [0.1.6] - 2026-06-20
+
+### Added
+
+- Composite GitHub Action (`action.yml`) wrapping the Go core for CI workflows.
+- Repository funding links, header banner graphic, and OpenSSF Best Practices,
+  Zenodo DOI, and Codecov documentation badges.
+
+## [0.1.5] - 2026-06-20
+
+### Added
+
+- Python core (`hushline_core`): full implementation of the command contract,
+  stdlib only, with a 100% branch-covered test suite and non-empty wheel
+  distribution (`python-core-v0.1.5`).
+- Rust core: full implementation of the command contract with unit and
+  integration tests.
+- Node core: full implementation of the command contract with a `node --test`
+  suite.
+- Side-by-side 4-core benchmarks with cross-core byte-parity verification and
+  committed results (`benchmarks/results/core_latency.json`).
+- Four-core CI workflow, OpenSSF Scorecard workflow, `LICENSE`,
+  `LICENSES/AGPL-3.0-or-later.txt`, `REUSE.toml`, `CITATION.cff`,
+  `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, and this changelog.
 
 ### Changed
 
 - Python core packaging now builds a non-empty distribution containing
-  `hushline_core`; the published wheel carries the implementation.
-- README and developer documentation no longer reference internal layout.
-- Every external GitHub Action is pinned by commit hash; a policy test refuses
-  tag and branch references and `pip install` without hashes.
-- Rust core lock: `regex` 1.13.1, `serde` 1.0.229, `serde_json` 1.0.151.
-- Workflows: every pinned action updated to its current release (checkout
-  7.0.1, setup-go 7.0.0, setup-node 7.0.0, setup-python 7.0.0, upload-artifact
-  7.0.1, codecov-action 7.1.1, scorecard-action 2.4.4, codeql-action 4.38.2,
-  gh-action-pypi-publish 1.14.2, install-action 2.87.24).
+  `hushline_core` so the published wheel carries the implementation.
+- README and developer documentation cleaned of internal layout references.
 
 ## [0.1.0] - 2026-05-31
 

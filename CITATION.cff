@@ -2,7 +2,7 @@ cff-version: 1.2.0
 title: Hushline
 message: "If you use this software, please cite it as below."
 type: software
-version: 0.1.5
+version: 0.1.7
 date-released: "2026-06-20"
 license: AGPL-3.0-or-later
 doi: 10.5281/zenodo.20775432
