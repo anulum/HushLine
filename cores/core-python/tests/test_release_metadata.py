@@ -89,3 +89,22 @@ def test_go_module_path_matches_canonical_repository() -> None:
     for go_file in sorted((ROOT / "cmd").rglob("*.go")) + sorted((ROOT / "pkg").rglob("*.go")):
         text = go_file.read_text(encoding="utf-8")
         assert "github.com/local/hushline" not in text, go_file
+
+
+def test_node_tsconfig_and_dependabot_ready_for_typescript_7() -> None:
+    """Node tsconfig uses nodenext resolution and Dependabot no longer ignores typescript majors."""
+    raw_tsconfig = (ROOT / "cores" / "core-node" / "tsconfig.json").read_text(encoding="utf-8")
+    # Strip single-line SPDX comments before parsing JSON.
+    json_body = "\n".join(
+        line for line in raw_tsconfig.splitlines() if not line.lstrip().startswith("//")
+    )
+    import json
+
+    tsconfig = json.loads(json_body)
+    compiler = tsconfig["compilerOptions"]
+    assert compiler["module"] == "nodenext"
+    assert compiler["moduleResolution"] == "nodenext"
+
+    dependabot = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    assert 'dependency-name: "@types/node"' in dependabot
+    assert "dependency-name: typescript" not in dependabot

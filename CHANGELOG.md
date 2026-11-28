@@ -59,6 +59,9 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 
 ### Changed
 
+- Migrated `cores/core-node/tsconfig.json` from deprecated `commonjs`/`node`
+  resolution to `nodenext`/`nodenext` for TypeScript 7 compatibility and
+  removed the `typescript` major-update ignore rule in `.github/dependabot.yml`.
 - Aligned the Go module path in `go.mod` and internal Go imports from
   `github.com/local/hushline` to the canonical repository path
   `github.com/anulum/HushLine`.
