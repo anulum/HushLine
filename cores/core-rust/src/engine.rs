@@ -39,8 +39,12 @@ Global options:
   -h, --help                               show usage for a command
 ";
 
-enum FlagValue {
+/// Parsed value for a CLI flag.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FlagValue {
+    /// Boolean flag value.
     Bool(bool),
+    /// Signed 64-bit integer flag value.
     Int(i64),
 }
 
@@ -229,7 +233,8 @@ fn emit_profile(
     Ok(())
 }
 
-fn parse_flags(
+/// Parse `args` with Go `flag`-style semantics without spawning subprocesses.
+pub fn parse_flags(
     args: &[String],
     bool_flags: &[&str],
     int_flags: &[&str],
@@ -245,11 +250,14 @@ fn parse_flags(
             return Ok((flags, args[index..].to_vec()));
         }
 
-        let body = token.trim_start_matches('-');
+        let body = token.strip_prefix("--").unwrap_or(&token[1..]);
         let (name, value, has_value) = match body.split_once('=') {
             Some((name, value)) => (name, value.to_string(), true),
             None => (body, String::new(), false),
         };
+        if name.is_empty() || name.starts_with('-') {
+            return Err(format!("bad flag syntax: {}", token));
+        }
 
         if bool_flags.contains(&name) {
             let parsed = if has_value {

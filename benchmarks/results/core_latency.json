@@ -15,27 +15,27 @@
   "results": [
     {
       "core": "go",
-      "median_seconds": 0.022188,
-      "min_seconds": 0.021473,
-      "throughput_mb_s": 46.731
+      "median_seconds": 0.028094,
+      "min_seconds": 0.023956,
+      "throughput_mb_s": 36.908
     },
     {
       "core": "rust",
-      "median_seconds": 0.012009,
-      "min_seconds": 0.011736,
-      "throughput_mb_s": 86.346
+      "median_seconds": 0.016035,
+      "min_seconds": 0.013858,
+      "throughput_mb_s": 64.665
     },
     {
       "core": "python",
-      "median_seconds": 0.115332,
-      "min_seconds": 0.111662,
-      "throughput_mb_s": 8.991
+      "median_seconds": 0.130832,
+      "min_seconds": 0.126311,
+      "throughput_mb_s": 7.925
     },
     {
       "core": "node",
-      "median_seconds": 0.328027,
-      "min_seconds": 0.309212,
-      "throughput_mb_s": 3.161
+      "median_seconds": 0.328906,
+      "min_seconds": 0.290052,
+      "throughput_mb_s": 3.153
     }
   ]
 }

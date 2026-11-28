@@ -19,8 +19,10 @@ from __future__ import annotations
 
 import os
 import sys
+from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
-from typing import Sequence, TextIO
+from typing import TextIO
 
 from hushline_core import config
 from hushline_core import muter as muter_mod
@@ -46,6 +48,8 @@ Global options:
 
 _TRUE_TOKENS = frozenset({"1", "t", "T", "TRUE", "true", "True"})
 _FALSE_TOKENS = frozenset({"0", "f", "F", "FALSE", "false", "False"})
+_INT64_MIN = -(1 << 63)
+_INT64_MAX = (1 << 63) - 1
 
 
 class _FlagError(Exception):
@@ -154,12 +158,13 @@ def _mute(argv: Sequence[str], out: TextIO, err: TextIO, cwd: str) -> int:
 
     max_lines = int(flags.get("max-lines", 0))
     max_width = int(flags.get("max-width", 0))
-    if max_lines > 0:
-        profile = _with(profile, max_output_lines=max_lines)
-    if max_width > 0:
-        profile = _with(profile, max_line_width=max_width)
     preserve_errors = bool(flags.get("pipe-errors", True))
-    profile = _with(profile, preserve_errors=preserve_errors)
+    profile = replace(
+        profile,
+        max_output_lines=max_lines if max_lines > 0 else profile.max_output_lines,
+        max_line_width=max_width if max_width > 0 else profile.max_line_width,
+        preserve_errors=preserve_errors,
+    )
 
     if profile.require_permit and not config.is_permitted(cwd):
         err.write(
@@ -205,26 +210,20 @@ def _emit_profile(
     out.write(f"profile written: {target}\n")
 
 
-def _with(profile: config.Config, **changes: object) -> config.Config:
-    from dataclasses import replace
-
-    return replace(profile, **changes)
-
-
 def _parse_flags(
     argv: Sequence[str],
     *,
     bool_flags: set[str],
     int_flags: set[str],
-    defaults: dict[str, object] | None = None,
-) -> tuple[dict[str, object], list[str]]:
+    defaults: dict[str, bool | int] | None = None,
+) -> tuple[dict[str, bool | int], list[str]]:
     """Parse ``argv`` with Go ``flag``-style semantics.
 
     Returns ``(flags, rest)``. Parsing stops at the first non-flag token or at a
     bare ``--``; the remaining tokens are positional. Boolean flags consume no
     following argument; integer flags take ``=value`` or the next token.
     """
-    flags: dict[str, object] = dict(defaults or {})
+    flags: dict[str, bool | int] = dict(defaults or {})
     index = 0
     while index < len(argv):
         token = argv[index]
@@ -233,8 +232,10 @@ def _parse_flags(
         if not (len(token) > 1 and token.startswith("-")):
             return flags, list(argv[index:])
 
-        body = token.lstrip("-")
+        body = token[2:] if token.startswith("--") else token[1:]
         name, sep, value = body.partition("=")
+        if not name or name.startswith("-"):
+            raise _FlagError(f"bad flag syntax: {token}")
         has_value = bool(sep)
 
         if name in bool_flags:
@@ -263,6 +264,9 @@ def _parse_bool(name: str, value: str) -> bool:
 
 def _parse_int(name: str, value: str) -> int:
     try:
-        return int(value)
+        parsed = int(value)
     except ValueError as exc:
         raise _FlagError(f"invalid value {value!r} for -{name}") from exc
+    if parsed < _INT64_MIN or parsed > _INT64_MAX:
+        raise _FlagError(f"invalid value {value!r} for -{name}: value out of range")
+    return parsed

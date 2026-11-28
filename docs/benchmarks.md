@@ -43,10 +43,10 @@ patterns). Cross-core output parity: **identical**.
 
 | Core   | Median    | Throughput | Relative |
 |--------|----------:|-----------:|---------:|
-| Rust   | 12.01 ms  |  86.35 MB/s | 1.0×     |
-| Go     | 22.19 ms  |  46.73 MB/s | 1.8×     |
-| Python | 115.33 ms |   8.99 MB/s | 9.6×     |
-| Node   | 328.03 ms |   3.16 MB/s | 27.3×    |
+| Rust   | 16.04 ms  |  64.67 MB/s | 1.0×     |
+| Go     | 28.09 ms  |  36.91 MB/s | 1.8×     |
+| Python | 130.83 ms |   7.92 MB/s | 8.2×     |
+| Node   | 328.91 ms |   3.15 MB/s | 20.5×    |
 
 "Relative" is the median time divided by the fastest core's median.
 

@@ -10,6 +10,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -22,6 +23,60 @@ import (
 	"github.com/local/hushline/pkg/hushline/pipeline"
 	"github.com/local/hushline/pkg/hushline/version"
 )
+
+var errMissingCommand = errors.New("missing command")
+
+type muteOptions struct {
+	keepRaw     bool
+	pipeErrors  bool
+	maxLines    int
+	maxWidth    int
+	timeout     int
+	command     string
+	commandArgs []string
+}
+
+func parseManifestInitOptions(argv []string) (bool, bool, error) {
+	fs := flag.NewFlagSet("manifest init", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	useGlobal := fs.Bool("global", false, "write global profile")
+	useLocal := fs.Bool("local", false, "write local profile")
+	if err := fs.Parse(argv); err != nil {
+		return false, false, err
+	}
+	return *useGlobal, *useLocal, nil
+}
+
+func parseMuteOptions(argv []string) (muteOptions, error) {
+	fs := flag.NewFlagSet("mute", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	keepRaw := fs.Bool("raw", false, "bypass silence muting")
+	pipeErrors := fs.Bool("pipe-errors", true, "forward stderr through pipeline")
+	maxLines := fs.Int("max-lines", 0, "override max output lines")
+	maxWidth := fs.Int("max-width", 0, "override max line width")
+	timeout := fs.Int("timeout", 0, "timeout in seconds")
+	if err := fs.Parse(argv); err != nil {
+		return muteOptions{}, err
+	}
+
+	args := fs.Args()
+	if len(args) > 0 && args[0] == "--" {
+		args = args[1:]
+	}
+	if len(args) == 0 {
+		return muteOptions{}, errMissingCommand
+	}
+
+	return muteOptions{
+		keepRaw:     *keepRaw,
+		pipeErrors:  *pipeErrors,
+		maxLines:    *maxLines,
+		maxWidth:    *maxWidth,
+		timeout:     *timeout,
+		command:     args[0],
+		commandArgs: args[1:],
+	}, nil
+}
 
 const usage = `hushline - local command output shaping utility
 
@@ -79,16 +134,13 @@ func manifestCommand(argv []string) int {
 		return 2
 	}
 
-	fs := flag.NewFlagSet("manifest init", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	useGlobal := fs.Bool("global", false, "write global profile")
-	useLocal := fs.Bool("local", false, "write local profile")
-	if err := fs.Parse(argv[1:]); err != nil {
+	useGlobal, useLocal, err := parseManifestInitOptions(argv[1:])
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "manifest options: %v\n", err)
 		return 2
 	}
 
-	if err := emitProfile(*useGlobal, *useLocal, cwd); err != nil {
+	if err := emitProfile(useGlobal, useLocal, cwd); err != nil {
 		fmt.Fprintf(os.Stderr, "manifest init: %v\n", err)
 		return 1
 	}
@@ -131,24 +183,13 @@ func permitCommand(argv []string) int {
 }
 
 func muteCommand(argv []string) int {
-	fs := flag.NewFlagSet("mute", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	keepRaw := fs.Bool("raw", false, "bypass silence muting")
-	pipeErrors := fs.Bool("pipe-errors", true, "forward stderr through pipeline")
-	maxLines := fs.Int("max-lines", 0, "override max output lines")
-	maxWidth := fs.Int("max-width", 0, "override max line width")
-	timeout := fs.Int("timeout", 0, "timeout in seconds")
-	if err := fs.Parse(argv); err != nil {
-		fmt.Fprintf(os.Stderr, "mute options: %v\n", err)
-		return 2
-	}
-
-	args := fs.Args()
-	if len(args) > 0 && args[0] == "--" {
-		args = args[1:]
-	}
-	if len(args) == 0 {
-		fmt.Fprintf(os.Stderr, "mute: missing command\n")
+	opts, err := parseMuteOptions(argv)
+	if err != nil {
+		if errors.Is(err, errMissingCommand) {
+			fmt.Fprintf(os.Stderr, "mute: missing command\n")
+		} else {
+			fmt.Fprintf(os.Stderr, "mute options: %v\n", err)
+		}
 		return 2
 	}
 
@@ -163,23 +204,21 @@ func muteCommand(argv []string) int {
 		return 1
 	}
 
-	if *maxLines > 0 {
-		profile.MaxOutputLines = *maxLines
+	if opts.maxLines > 0 {
+		profile.MaxOutputLines = opts.maxLines
 	}
-	if *maxWidth > 0 {
-		profile.MaxLineWidth = *maxWidth
+	if opts.maxWidth > 0 {
+		profile.MaxLineWidth = opts.maxWidth
 	}
-	profile.PreserveErrors = *pipeErrors
+	profile.PreserveErrors = opts.pipeErrors
 
 	if profile.RequirePermit && !config.IsPermitted(cwd) {
 		fmt.Fprintln(os.Stderr, "hushline: current directory not permitted. run `hushline permit allow` first or set require_permit: false")
 		return 3
 	}
 
-	command := args[0]
-	commandArgs := args[1:]
 	var silence *muter.Muter
-	if *keepRaw {
+	if opts.keepRaw {
 		silence = nil
 	} else {
 		instance, err := muter.Compose(profile)
@@ -190,7 +229,7 @@ func muteCommand(argv []string) int {
 		silence = instance
 	}
 
-	result, err := pipeline.Through(context.Background(), command, commandArgs, os.Stdout, os.Stderr, silence, profile.MaxOutputLines, profile.PreserveErrors, *timeout)
+	result, err := pipeline.Through(context.Background(), opts.command, opts.commandArgs, os.Stdout, os.Stderr, silence, profile.MaxOutputLines, profile.PreserveErrors, opts.timeout)
 	if err != nil && result.ExitCode == 124 {
 		fmt.Fprintf(os.Stderr, "hushline: command timed out\n")
 		return 124

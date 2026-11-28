@@ -37,6 +37,13 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 
 ### Added
 
+- Native Go fuzz targets (`FuzzMuterApply`, `FuzzTruncateUTF8`,
+  `FuzzParseMuteOptions`, and `FuzzParseManifestInitOptions`) and matching
+  deterministic property-fuzz suites in the Rust, Python, and Node cores
+  pinning ECMA-48 escape removal, default secret redaction, valid UTF-8
+  truncation, idempotence, and `--` flag-barrier preservation.
+- Aligned Python, Rust, and Node CLI flag parsers with Go's `flag` package on
+  three-dash syntax, empty flag names, and signed 64-bit integer bounds.
 - Python core (`hushline_core`): full implementation of the command contract,
   stdlib only, with a complete test suite.
 - Rust core: full implementation of the command contract with unit and

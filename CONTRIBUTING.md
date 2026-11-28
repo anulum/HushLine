@@ -36,6 +36,10 @@ go vet ./...
 go test -race -covermode=atomic -coverprofile=/tmp/hushline_coverage.out ./...
 bash tools/check_go_coverage.sh /tmp/hushline_coverage.out 95.0
 test -z "$(gofmt -s -l .)"
+go test -fuzz=FuzzMuterApply -fuzztime=10s ./pkg/hushline/muter
+go test -fuzz=FuzzTruncateUTF8 -fuzztime=10s ./pkg/hushline/muter
+go test -fuzz=FuzzParseMuteOptions -fuzztime=10s ./pkg/hushline/engine
+go test -fuzz=FuzzParseManifestInitOptions -fuzztime=10s ./pkg/hushline/engine
 ```
 
 Python (`cores/core-python`):

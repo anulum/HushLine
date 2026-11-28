@@ -38,9 +38,12 @@ Global options:
 const TRUE_TOKENS = new Set(["1", "t", "T", "TRUE", "true", "True"]);
 const FALSE_TOKENS = new Set(["0", "f", "F", "FALSE", "false", "False"]);
 
-class FlagError extends Error {}
+export class FlagError extends Error {}
 
-type FlagValue = boolean | number;
+export type FlagValue = boolean | number;
+
+const INT64_MIN = -(1n << 63n);
+const INT64_MAX = (1n << 63n) - 1n;
 
 export function run(args: string[], out: Writer, err: Writer, cwd: string): number {
   if (args.length === 0 || ["help", "-h", "--help"].includes(args[0])) {
@@ -193,7 +196,7 @@ function emitProfile(writeGlobal: boolean, writeLocal: boolean, cwd: string, out
   out(`profile written: ${target}\n`);
 }
 
-function parseFlags(
+export function parseFlags(
   args: string[],
   boolFlags: string[],
   intFlags: string[],
@@ -209,11 +212,14 @@ function parseFlags(
       return [flags, args.slice(index)];
     }
 
-    const body = token.replace(/^-+/, "");
+    const body = token.startsWith("--") ? token.slice(2) : token.slice(1);
     const equals = body.indexOf("=");
     const name = equals >= 0 ? body.slice(0, equals) : body;
     let value = equals >= 0 ? body.slice(equals + 1) : "";
     const hasValue = equals >= 0;
+    if (name.length === 0 || name.startsWith("-")) {
+      throw new FlagError(`bad flag syntax: ${token}`);
+    }
 
     if (boolFlags.includes(name)) {
       flags.set(name, hasValue ? parseBool(name, value) : true);
@@ -247,6 +253,10 @@ function parseBool(name: string, value: string): boolean {
 function parseInteger(name: string, value: string): number {
   if (!/^[+-]?\d+$/.test(value)) {
     throw new FlagError(`invalid value '${value}' for -${name}`);
+  }
+  const big = BigInt(value);
+  if (big < INT64_MIN || big > INT64_MAX) {
+    throw new FlagError(`invalid value '${value}' for -${name}: value out of range`);
   }
   return Number.parseInt(value, 10);
 }
