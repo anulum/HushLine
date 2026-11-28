@@ -89,6 +89,23 @@ def test_every_pip_install_in_a_workflow_requires_hashes() -> None:
         assert "--upgrade" not in run, run
 
 
+def test_every_python_build_in_workflows_uses_no_isolation_and_locked_backends() -> None:
+    """Workflow builds disable PEP 517 isolation and pin build/setuptools/wheel by hash."""
+    builds: list[str] = []
+    for name in _workflow_files():
+        text = (ROOT / name).read_text(encoding="utf-8")
+        builds += [line.strip() for line in text.splitlines() if "python -m build" in line]
+    assert len(builds) == 2
+    for run in builds:
+        assert "--no-isolation" in run, run
+
+    dev_lock = (ROOT / "cores" / "core-python" / "requirements" / "dev.txt").read_text(
+        encoding="utf-8"
+    )
+    for package in ("build==", "setuptools==", "wheel=="):
+        assert re.search(rf"^{re.escape(package)}", dev_lock, re.MULTILINE) is not None, package
+
+
 def test_action_builds_inside_action_path_and_uses_random_output_delimiter(tmp_path: Path) -> None:
     action_text = (ROOT / "action.yml").read_text(encoding="utf-8")
     assert "working-directory: ${{ github.action_path }}" in action_text

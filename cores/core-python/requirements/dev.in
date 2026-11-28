@@ -1,4 +1,6 @@
 build
+setuptools
+wheel
 twine
 pytest
 pytest-cov

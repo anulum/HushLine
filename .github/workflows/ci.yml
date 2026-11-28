@@ -76,7 +76,7 @@ jobs:
           flags: core-python
           fail_ci_if_error: false
       - name: build distribution
-        run: python -m build
+        run: python -m build --no-isolation
       - name: verify wheel carries the package
         run: |
           python - <<'PY'

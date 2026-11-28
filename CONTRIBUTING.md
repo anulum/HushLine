@@ -46,7 +46,7 @@ Python (`cores/core-python`):
 
 ```bash
 python -m pytest --cov=hushline_core --cov-report=term-missing
-python -m build
+python -m build --no-isolation
 ```
 
 Rust (`cores/core-rust`):

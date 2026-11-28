@@ -59,6 +59,10 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 
 ### Changed
 
+- Pinned `setuptools` and `wheel` with hashes in
+  `cores/core-python/requirements/dev.txt` and switched CI and Python release
+  packaging workflows to `python -m build --no-isolation` so PEP 517 never
+  resolves an unpinned build environment.
 - Migrated `cores/core-node/tsconfig.json` from deprecated `commonjs`/`node`
   resolution to `nodenext`/`nodenext` for TypeScript 7 compatibility and
   removed the `typescript` major-update ignore rule in `.github/dependabot.yml`.
