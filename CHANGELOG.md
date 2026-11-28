@@ -59,6 +59,9 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 
 ### Changed
 
+- Aligned the Go module path in `go.mod` and internal Go imports from
+  `github.com/local/hushline` to the canonical repository path
+  `github.com/anulum/HushLine`.
 - Unified the Rust and Node package names to `hushline` on crates.io and npm.
 - Every external GitHub Action is pinned by commit hash; a policy test refuses
   tag and branch references and `pip install` without hashes.

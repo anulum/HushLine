@@ -11,7 +11,7 @@ package main
 import (
 	"os"
 
-	"github.com/local/hushline/pkg/hushline/engine"
+	"github.com/anulum/HushLine/pkg/hushline/engine"
 )
 
 func main() {

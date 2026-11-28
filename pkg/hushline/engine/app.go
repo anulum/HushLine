@@ -18,10 +18,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/local/hushline/pkg/hushline/config"
-	"github.com/local/hushline/pkg/hushline/muter"
-	"github.com/local/hushline/pkg/hushline/pipeline"
-	"github.com/local/hushline/pkg/hushline/version"
+	"github.com/anulum/HushLine/pkg/hushline/config"
+	"github.com/anulum/HushLine/pkg/hushline/muter"
+	"github.com/anulum/HushLine/pkg/hushline/pipeline"
+	"github.com/anulum/HushLine/pkg/hushline/version"
 )
 
 var errMissingCommand = errors.New("missing command")

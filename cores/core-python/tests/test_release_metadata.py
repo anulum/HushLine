@@ -72,3 +72,20 @@ def test_reuse_toml_covers_python_requirements_files() -> None:
 
     assert "cores/core-python/requirements/*.in" in covered
     assert "cores/core-python/requirements/*.txt" in covered
+
+
+def test_go_module_path_matches_canonical_repository() -> None:
+    """go.mod declares the canonical github.com/anulum/HushLine module path."""
+    go_mod = (ROOT / "go.mod").read_text(encoding="utf-8")
+    citation = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
+
+    mod_match = re.search(r"^module\s+(\S+)\s*$", go_mod, re.MULTILINE)
+    repo_match = re.search(r'^repository-code:\s*"https://([^"]+)"\s*$', citation, re.MULTILINE)
+    assert mod_match is not None
+    assert repo_match is not None
+    assert mod_match.group(1) == "github.com/anulum/HushLine"
+    assert mod_match.group(1) == repo_match.group(1)
+
+    for go_file in sorted((ROOT / "cmd").rglob("*.go")) + sorted((ROOT / "pkg").rglob("*.go")):
+        text = go_file.read_text(encoding="utf-8")
+        assert "github.com/local/hushline" not in text, go_file

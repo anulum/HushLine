@@ -17,8 +17,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/local/hushline/pkg/hushline/config"
-	"github.com/local/hushline/pkg/hushline/muter"
+	"github.com/anulum/HushLine/pkg/hushline/config"
+	"github.com/anulum/HushLine/pkg/hushline/muter"
 )
 
 type failingReader struct{}

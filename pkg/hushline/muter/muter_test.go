@@ -13,7 +13,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/local/hushline/pkg/hushline/config"
+	"github.com/anulum/HushLine/pkg/hushline/config"
 )
 
 func TestApplyRedactsSecretsStripsANSIAndTruncates(t *testing.T) {

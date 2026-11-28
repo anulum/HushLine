@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/local/hushline/pkg/hushline/muter"
+	"github.com/anulum/HushLine/pkg/hushline/muter"
 )
 
 type PipeOutcome struct {
