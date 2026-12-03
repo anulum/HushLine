@@ -17,12 +17,16 @@
   <a href="https://securityscorecards.dev/viewer/?uri=github.com/anulum/HushLine"><img src="https://api.securityscorecards.dev/projects/github.com/anulum/HushLine/badge" alt="OpenSSF Scorecard"></a>
   <a href="https://www.bestpractices.dev/projects/13319"><img src="https://www.bestpractices.dev/projects/13319/badge" alt="OpenSSF Best Practices"></a>
   <a href="https://github.com/marketplace/actions/hushline-output-muting"><img src="https://img.shields.io/badge/Marketplace-Hushline-2ea44f?logo=github" alt="GitHub Marketplace"></a>
+  <a href="https://github.com/anulum/HushLine/releases/latest"><img src="https://img.shields.io/github/v/release/anulum/HushLine.svg" alt="GitHub release"></a>
   <a href="https://pypi.org/project/hushline/"><img src="https://img.shields.io/pypi/v/hushline.svg" alt="PyPI"></a>
+  <a href="https://crates.io/crates/hushline"><img src="https://img.shields.io/crates/v/hushline.svg" alt="crates.io"></a>
+  <a href="https://www.npmjs.com/package/hushline"><img src="https://img.shields.io/npm/v/hushline.svg" alt="npm"></a>
   <a href="https://pypi.org/project/hushline/"><img src="https://img.shields.io/pypi/pyversions/hushline.svg" alt="Python"></a>
   <a href="https://codecov.io/gh/anulum/HushLine"><img src="https://codecov.io/gh/anulum/HushLine/branch/main/graph/badge.svg" alt="Coverage"></a>
   <a href="https://doi.org/10.5281/zenodo.20775432"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.20775432.svg" alt="DOI"></a>
   <a href="https://www.gnu.org/licenses/agpl-3.0"><img src="https://img.shields.io/badge/license-AGPL_3.0-blue.svg" alt="License: AGPL v3"></a>
   <a href="https://api.reuse.software/info/github.com/anulum/HushLine"><img src="https://api.reuse.software/badge/github.com/anulum/HushLine" alt="REUSE"></a>
+  <a href="https://github.com/sponsors/anulum"><img src="https://img.shields.io/badge/Sponsor-GitHub-EA4AAA?logo=githubsponsors" alt="Sponsor on GitHub"></a>
   <img src="https://img.shields.io/badge/cores-Go_·_Rust_·_Python_·_Node-orange" alt="Cores">
 </p>
 
