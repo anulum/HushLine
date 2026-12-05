@@ -13,6 +13,13 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 
 ## [Unreleased]
 
+### Documentation
+
+- The README ends with the PROTOSCIENCE, ANULUM and Fortis Studio logos at fixed
+  heights. `docs/assets/brand/` carries the owner's brand kit (PROTOSCIENCE, the
+  ANULUM "aaa" mark and the AGENTIC emblem and logo) as byte-identical copies
+  with `SHA256SUMS`, licensed as owner-supplied marks.
+
 ### Security
 
 - Hardened all four cores (Go, Python, Rust, Node) to strip full ECMA-48 escape
