@@ -301,8 +301,12 @@ func TestRunRejectsUnknownCommand(t *testing.T) {
 	if exitCode != 1 {
 		t.Fatalf("exit code = %d, want 1", exitCode)
 	}
-	if !strings.Contains(stdout, "unknown command") {
-		t.Fatalf("stdout = %q, want unknown command", stdout)
+	wantRef := "unknown command: ref " + referenceDigest("unknown")
+	if !strings.Contains(stdout, wantRef) {
+		t.Fatalf("stdout = %q, want %q", stdout, wantRef)
+	}
+	if strings.Contains(stdout, "unknown command: unknown") {
+		t.Fatalf("stdout leaked raw caller command: %q", stdout)
 	}
 }
 
@@ -407,13 +411,17 @@ func TestManifestInitDefaultWritesGlobalProfile(t *testing.T) {
 }
 
 func TestManifestRejectsUnknownAction(t *testing.T) {
-	exitCode, _, stderr := captureRun(t, []string{"manifest", "remove"})
+	exitCode, stdout, stderr := captureRun(t, []string{"manifest", "remove"})
 
 	if exitCode != 2 {
 		t.Fatalf("exit code = %d, want 2", exitCode)
 	}
-	if !strings.Contains(stderr, "unknown action") {
-		t.Fatalf("stderr = %q, want unknown action", stderr)
+	wantRef := "manifest: unknown action ref " + referenceDigest("remove")
+	if !strings.Contains(stderr, wantRef) {
+		t.Fatalf("stderr = %q, want %q", stderr, wantRef)
+	}
+	if strings.Contains(stdout, "remove") || strings.Contains(stderr, "remove") {
+		t.Fatalf("streams leaked raw action: stdout=%q stderr=%q", stdout, stderr)
 	}
 }
 
@@ -437,11 +445,28 @@ func TestPermitStatusAndAllow(t *testing.T) {
 	if exitCode != 0 {
 		t.Fatalf("allow exit code = %d, want 0", exitCode)
 	}
-	if !strings.Contains(stdout, "permitted:") {
-		t.Fatalf("stdout after allow = %q, want permitted path", stdout)
+	wantPermitted := "permitted: ref " + referenceDigest(cwd)
+	if !strings.Contains(stdout, wantPermitted) {
+		t.Fatalf("stdout after allow = %q, want %q", stdout, wantPermitted)
+	}
+	if strings.Contains(stdout, cwd) || strings.Contains(stderr, cwd) {
+		t.Fatalf("streams leaked raw permit path %q: stdout=%q stderr=%q", cwd, stdout, stderr)
 	}
 	if stderr != "" {
 		t.Fatalf("stderr after allow = %q, want empty", stderr)
+	}
+
+	badAction := "secret-permit-action-token"
+	exitCode, stdout, stderr = captureRun(t, []string{"permit", badAction})
+	if exitCode != 2 {
+		t.Fatalf("unknown permit action exit code = %d, want 2", exitCode)
+	}
+	wantPermitRef := "permit: unknown action ref " + referenceDigest(badAction)
+	if !strings.Contains(stderr, wantPermitRef) {
+		t.Fatalf("stderr = %q, want %q", stderr, wantPermitRef)
+	}
+	if strings.Contains(stdout, badAction) || strings.Contains(stderr, badAction) {
+		t.Fatalf("streams leaked raw permit action: stdout=%q stderr=%q", stdout, stderr)
 	}
 
 	exitCode, stdout, stderr = captureRun(t, []string{"permit", "status"})
@@ -486,8 +511,12 @@ func TestPermitAllowAcceptsExplicitPath(t *testing.T) {
 	if exitCode != 0 {
 		t.Fatalf("exit code = %d, want 0", exitCode)
 	}
-	if !strings.Contains(stdout, target) {
-		t.Fatalf("stdout = %q, want explicit target", stdout)
+	wantPermitted := "permitted: ref " + referenceDigest(target)
+	if !strings.Contains(stdout, wantPermitted) {
+		t.Fatalf("stdout = %q, want %q", stdout, wantPermitted)
+	}
+	if strings.Contains(stdout, target) || strings.Contains(stderr, target) {
+		t.Fatalf("streams leaked raw explicit target %q: stdout=%q stderr=%q", target, stdout, stderr)
 	}
 	if stderr != "" {
 		t.Fatalf("stderr = %q, want empty", stderr)
@@ -582,5 +611,51 @@ func TestEmitProfileWritesGlobalWhenRequested(t *testing.T) {
 func TestEmitProfileReturnsWriteError(t *testing.T) {
 	if err := emitProfile(false, true, "/proc/hushline"); err == nil || !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("emitProfile error = %v, want path creation failure", err)
+	}
+}
+
+func TestReferenceDigestKnownAnswerVectors(t *testing.T) {
+	cases := []struct {
+		args   []string
+		raw    string
+		want   string
+		code   int
+		stdout bool
+	}{
+		{
+			args:   []string{"wat"},
+			raw:    "wat",
+			want:   "unknown command: ref f00a787f7492a95e",
+			code:   1,
+			stdout: true,
+		},
+		{
+			args: []string{"manifest", "huh"},
+			raw:  "huh",
+			want: "manifest: unknown action ref e48510d1ff85568d",
+			code: 2,
+		},
+		{
+			args: []string{"permit", "caf\u00e9"},
+			raw:  "caf\u00e9",
+			want: "permit: unknown action ref 850f7dc43910ff89",
+			code: 2,
+		},
+	}
+	for _, tc := range cases {
+		exitCode, stdout, stderr := captureRun(t, tc.args)
+		if exitCode != tc.code {
+			t.Fatalf("args=%v exit code = %d, want %d", tc.args, exitCode, tc.code)
+		}
+		target := stderr
+		if tc.stdout {
+			target = stdout
+		}
+		if !strings.Contains(target, tc.want) {
+			t.Fatalf("args=%v stream = %q, want %q", tc.args, target, tc.want)
+		}
+		if strings.Contains(stdout, tc.raw) || strings.Contains(stderr, tc.raw) {
+			t.Fatalf("args=%v leaked raw %q: stdout=%q stderr=%q", tc.args, tc.raw, stdout, stderr)
+		}
 	}
 }

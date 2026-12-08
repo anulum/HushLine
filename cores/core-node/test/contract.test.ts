@@ -8,6 +8,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -69,11 +70,17 @@ test("help and empty show usage", () => {
   }
 });
 
+function refDigest(value: string): string {
+  return crypto.createHash("sha256").update(value, "utf8").digest("hex").slice(0, 16);
+}
+
 test("unknown command is one", () => {
   const work = workspace();
   const r = call(["wat"], work);
   assert.equal(r.code, 1);
-  assert.ok(r.out.includes("unknown command: wat"));
+  assert.ok(r.out.includes(`unknown command: ref ${refDigest("wat")}`));
+  assert.ok(!r.out.includes("wat"));
+  assert.ok(!r.err.includes("wat"));
 });
 
 // ----- manifest -----
@@ -106,7 +113,11 @@ test("manifest init default and both are global", () => {
 
 test("manifest unknown action and bad flag", () => {
   const work = workspace();
-  assert.equal(call(["manifest", "huh"], work).code, 2);
+  const bad = call(["manifest", "huh"], work);
+  assert.equal(bad.code, 2);
+  assert.ok(bad.err.includes(`manifest: unknown action ref ${refDigest("huh")}`));
+  assert.ok(!bad.out.includes("huh"));
+  assert.ok(!bad.err.includes("huh"));
   assert.equal(call(["manifest", "init", "--bogus"], work).code, 2);
 });
 
@@ -129,9 +140,15 @@ test("permit allow explicit path and unknown action", () => {
   const target = path.join(work, "elsewhere");
   const r = call(["permit", "allow", target], work);
   assert.equal(r.code, 0);
-  assert.ok(r.out.includes(target));
+  assert.ok(r.out.includes(`permitted: ref ${refDigest(target)}`));
+  assert.ok(!r.out.includes(target));
+  assert.ok(!r.err.includes(target));
   assert.ok(config.isPermitted(target));
-  assert.equal(call(["permit", "wat"], work).code, 2);
+  const bad = call(["permit", "wat"], work);
+  assert.equal(bad.code, 2);
+  assert.ok(bad.err.includes(`permit: unknown action ref ${refDigest("wat")}`));
+  assert.ok(!bad.out.includes("wat"));
+  assert.ok(!bad.err.includes("wat"));
 });
 
 // ----- mute -----
@@ -410,4 +427,21 @@ test("pipeline redacts stdout", () => {
   const r = pipe("printf", [`${SECRET}\\n`], { redact: true });
   assert.ok(!r.out.includes(SECRET));
   assert.ok(r.out.includes("***"));
+});
+
+test("reference digest known answer vectors", () => {
+  const work = workspace();
+  const vectors: Array<[string[], string, string, number, boolean]> = [
+    [["wat"], "wat", "unknown command: ref f00a787f7492a95e", 1, true],
+    [["manifest", "huh"], "huh", "manifest: unknown action ref e48510d1ff85568d", 2, false],
+    [["permit", "caf\u00e9"], "caf\u00e9", "permit: unknown action ref 850f7dc43910ff89", 2, false],
+  ];
+  for (const [argv, raw, expected, expectedCode, onStdout] of vectors) {
+    const res = call(argv, work);
+    assert.equal(res.code, expectedCode);
+    const stream = onStdout ? res.out : res.err;
+    assert.ok(stream.includes(expected));
+    assert.ok(!res.out.includes(raw));
+    assert.ok(!res.err.includes(raw));
+  }
 });

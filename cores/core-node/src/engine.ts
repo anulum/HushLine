@@ -11,6 +11,7 @@
 // boolean flags take no following argument. Output writers and the working
 // directory are injected so the behaviour is fully testable.
 
+import * as crypto from "node:crypto";
 import * as config from "./config";
 import * as muter from "./muter";
 import * as pipeline from "./pipeline";
@@ -61,7 +62,7 @@ export function run(args: string[], out: Writer, err: Writer, cwd: string): numb
       out(`hushline ${VERSION}\n`);
       return 0;
     default:
-      out(`unknown command: ${args[0]}\n\n`);
+      out(`unknown command: ref ${referenceDigest(args[0])}\n\n`);
       out(USAGE);
       return 1;
   }
@@ -74,7 +75,7 @@ function manifest(args: string[], out: Writer, err: Writer, cwd: string): number
     return 0;
   }
   if (args[0] !== "init") {
-    err(`manifest: unknown action "${args[0]}"\n`);
+    err(`manifest: unknown action ref ${referenceDigest(args[0])}\n`);
     return 2;
   }
 
@@ -113,11 +114,15 @@ function permit(args: string[], out: Writer, err: Writer, cwd: string): number {
       err(`permit allow: ${(error as Error).message}\n`);
       return 1;
     }
-    out(`permitted: ${target}\n`);
+    out(`permitted: ref ${referenceDigest(target)}\n`);
     return 0;
   }
-  err(`permit: unknown action "${action}"\n`);
+  err(`permit: unknown action ref ${referenceDigest(action)}\n`);
   return 2;
+}
+
+function referenceDigest(value: string): string {
+  return crypto.createHash("sha256").update(value, "utf8").digest("hex").slice(0, 16);
 }
 
 function mute(args: string[], out: Writer, err: Writer, cwd: string): number {

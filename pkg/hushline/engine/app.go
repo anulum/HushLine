@@ -10,6 +10,8 @@ package engine
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -112,7 +114,7 @@ func Run(argv []string) int {
 		fmt.Printf("hushline %s\n", version.Version)
 		return 0
 	default:
-		fmt.Printf("unknown command: %s\n\n", argv[0])
+		fmt.Printf("unknown command: ref %s\n\n", referenceDigest(argv[0]))
 		fmt.Print(usage)
 		return 1
 	}
@@ -130,7 +132,7 @@ func manifestCommand(argv []string) int {
 		return 0
 	}
 	if argv[0] != "init" {
-		fmt.Fprintf(os.Stderr, "manifest: unknown action %q\n", argv[0])
+		fmt.Fprintf(os.Stderr, "manifest: unknown action ref %s\n", referenceDigest(argv[0]))
 		return 2
 	}
 
@@ -174,12 +176,17 @@ func permitCommand(argv []string) int {
 			fmt.Fprintf(os.Stderr, "permit allow: %v\n", err)
 			return 1
 		}
-		fmt.Printf("permitted: %s\n", target)
+		fmt.Printf("permitted: ref %s\n", referenceDigest(target))
 		return 0
 	default:
-		fmt.Fprintf(os.Stderr, "permit: unknown action %q\n", argv[0])
+		fmt.Fprintf(os.Stderr, "permit: unknown action ref %s\n", referenceDigest(argv[0]))
 		return 2
 	}
+}
+
+func referenceDigest(value string) string {
+	sum := sha256.Sum256([]byte(value))
+	return hex.EncodeToString(sum[:8])
 }
 
 func muteCommand(argv []string) int {

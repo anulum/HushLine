@@ -79,12 +79,18 @@ fn help_and_empty_show_usage() {
     }
 }
 
+fn ref_digest(value: &str) -> String {
+    config::sha256_hex(value.as_bytes())[..16].to_string()
+}
+
 #[test]
 fn unknown_command_is_one() {
     let ws = workspace();
-    let (code, out, _) = run(&["wat"], &ws.work);
+    let (code, out, err) = run(&["wat"], &ws.work);
     assert_eq!(code, 1);
-    assert!(out.contains("unknown command: wat"));
+    assert!(out.contains(&format!("unknown command: ref {}", ref_digest("wat"))));
+    assert!(!out.contains("wat"));
+    assert!(!err.contains("wat"));
 }
 
 // ----- manifest -----
@@ -121,9 +127,14 @@ fn manifest_init_default_and_both_are_global() {
 #[test]
 fn manifest_unknown_action_and_bad_flag() {
     let ws = workspace();
-    let (code, _, err) = run(&["manifest", "huh"], &ws.work);
+    let (code, out, err) = run(&["manifest", "huh"], &ws.work);
     assert_eq!(code, 2);
-    assert!(err.contains("unknown action"));
+    assert!(err.contains(&format!(
+        "manifest: unknown action ref {}",
+        ref_digest("huh")
+    )));
+    assert!(!out.contains("huh"));
+    assert!(!err.contains("huh"));
     let (code, _, err) = run(&["manifest", "init", "--bogus"], &ws.work);
     assert_eq!(code, 2);
     assert!(err.contains("manifest options"));
@@ -152,14 +163,18 @@ fn permit_allow_explicit_path_and_unknown_action() {
     let ws = workspace();
     let target = ws.work.join("elsewhere");
     let target_str = target.to_string_lossy().into_owned();
-    let (code, out, _) = run(&["permit", "allow", &target_str], &ws.work);
+    let (code, out, err) = run(&["permit", "allow", &target_str], &ws.work);
     assert_eq!(code, 0);
-    assert!(out.contains(&target_str));
+    assert!(out.contains(&format!("permitted: ref {}", ref_digest(&target_str))));
+    assert!(!out.contains(&target_str));
+    assert!(!err.contains(&target_str));
     assert!(config::is_permitted(&target));
 
-    let (code, _, err) = run(&["permit", "wat"], &ws.work);
+    let (code, out, err) = run(&["permit", "wat"], &ws.work);
     assert_eq!(code, 2);
-    assert!(err.contains("unknown action"));
+    assert!(err.contains(&format!("permit: unknown action ref {}", ref_digest("wat"))));
+    assert!(!out.contains("wat"));
+    assert!(!err.contains("wat"));
 }
 
 // ----- mute -----
@@ -552,4 +567,43 @@ fn pipeline_stderr_modes() {
     assert!(err.contains("oops"));
     let (_, _, err) = pipe("sh", &["-c", "printf oops 1>&2"], 2000, false, 0, false);
     assert_eq!(err, "");
+}
+
+#[test]
+fn reference_digest_known_answer_vectors() {
+    let ws = workspace();
+    let vectors: [(&[&str], &str, &str, i32, bool); 3] = [
+        (
+            &["wat"],
+            "wat",
+            "unknown command: ref f00a787f7492a95e",
+            1,
+            true,
+        ),
+        (
+            &["manifest", "huh"],
+            "huh",
+            "manifest: unknown action ref e48510d1ff85568d",
+            2,
+            false,
+        ),
+        (
+            &["permit", "caf\u{00e9}"],
+            "caf\u{00e9}",
+            "permit: unknown action ref 850f7dc43910ff89",
+            2,
+            false,
+        ),
+    ];
+    for (argv, raw, expected, expected_code, on_stdout) in vectors {
+        let (code, out, err) = run(argv, &ws.work);
+        assert_eq!(code, expected_code);
+        let stream = if on_stdout { &out } else { &err };
+        assert!(
+            stream.contains(expected),
+            "stream={stream:?} missing {expected:?}"
+        );
+        assert!(!out.contains(raw));
+        assert!(!err.contains(raw));
+    }
 }

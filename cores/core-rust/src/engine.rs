@@ -63,7 +63,7 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write, cwd: &Path
             0
         }
         other => {
-            let _ = write!(out, "unknown command: {}\n\n", other);
+            let _ = write!(out, "unknown command: ref {}\n\n", reference_digest(other));
             let _ = write!(out, "{}", USAGE);
             1
         }
@@ -84,7 +84,11 @@ fn manifest(args: &[String], out: &mut dyn Write, err: &mut dyn Write, cwd: &Pat
         return 0;
     }
     if args[0] != "init" {
-        let _ = writeln!(err, "manifest: unknown action \"{}\"", args[0]);
+        let _ = writeln!(
+            err,
+            "manifest: unknown action ref {}",
+            reference_digest(&args[0])
+        );
         return 2;
     }
 
@@ -126,7 +130,7 @@ fn permit(args: &[String], out: &mut dyn Write, err: &mut dyn Write, cwd: &Path)
                 .unwrap_or_else(|| cwd.to_string_lossy().into_owned());
             match config::mark_permitted(Path::new(&target)) {
                 Ok(()) => {
-                    let _ = writeln!(out, "permitted: {}", target);
+                    let _ = writeln!(out, "permitted: ref {}", reference_digest(&target));
                     0
                 }
                 Err(error) => {
@@ -136,10 +140,18 @@ fn permit(args: &[String], out: &mut dyn Write, err: &mut dyn Write, cwd: &Path)
             }
         }
         other => {
-            let _ = writeln!(err, "permit: unknown action \"{}\"", other);
+            let _ = writeln!(
+                err,
+                "permit: unknown action ref {}",
+                reference_digest(other)
+            );
             2
         }
     }
+}
+
+fn reference_digest(value: &str) -> String {
+    config::sha256_hex(value.as_bytes())[..16].to_string()
 }
 
 fn mute(args: &[String], out: &mut dyn Write, err: &mut dyn Write, cwd: &Path) -> i32 {

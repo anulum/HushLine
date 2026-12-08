@@ -17,6 +17,7 @@ the behaviour is fully testable.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import sys
 from collections.abc import Sequence
@@ -83,7 +84,7 @@ def run(
         out.write(f"hushline {VERSION}\n")
         return 0
 
-    out.write(f"unknown command: {command}\n\n")
+    out.write(f"unknown command: ref {_reference(command)}\n\n")
     out.write(USAGE)
     return 1
 
@@ -94,7 +95,7 @@ def _manifest(argv: Sequence[str], out: TextIO, err: TextIO, cwd: str) -> int:
         out.write(f"local profile:  {config.local_profile_path(cwd)}\n")
         return 0
     if argv[0] != "init":
-        err.write(f'manifest: unknown action "{argv[0]}"\n')
+        err.write(f"manifest: unknown action ref {_reference(argv[0])}\n")
         return 2
 
     try:
@@ -128,10 +129,15 @@ def _permit(argv: Sequence[str], out: TextIO, err: TextIO, cwd: str) -> int:
         except OSError as exc:
             err.write(f"permit allow: {exc}\n")
             return 1
-        out.write(f"permitted: {target}\n")
+        out.write(f"permitted: ref {_reference(target)}\n")
         return 0
-    err.write(f'permit: unknown action "{action}"\n')
+    err.write(f"permit: unknown action ref {_reference(action)}\n")
     return 2
+
+
+def _reference(value: str) -> str:
+    """Return a 16-hex SHA-256 digest identifying ``value`` without echoing it."""
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()[:16]
 
 
 def _mute(argv: Sequence[str], out: TextIO, err: TextIO, cwd: str) -> int:

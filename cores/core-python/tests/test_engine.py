@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -51,10 +52,16 @@ def test_version(workspace) -> None:
     assert out == f"hushline {engine.VERSION}\n"
 
 
+def _ref(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()[:16]
+
+
 def test_unknown_command(workspace) -> None:
-    code, out, _ = call(["nope"], workspace)
+    code, out, err = call(["nope"], workspace)
     assert code == 1
-    assert "unknown command: nope" in out
+    assert f"unknown command: ref {_ref('nope')}" in out
+    assert "nope" not in out
+    assert "nope" not in err
 
 
 def test_default_streams_and_cwd(capsys) -> None:
@@ -97,9 +104,11 @@ def test_manifest_init_both_flags_is_global(workspace) -> None:
 
 
 def test_manifest_unknown_action(workspace) -> None:
-    code, _, err = call(["manifest", "wat"], workspace)
+    code, out, err = call(["manifest", "wat"], workspace)
     assert code == 2
-    assert "unknown action" in err
+    assert f"manifest: unknown action ref {_ref('wat')}" in err
+    assert "wat" not in out
+    assert "wat" not in err
 
 
 def test_manifest_init_bad_flag(workspace) -> None:
@@ -109,7 +118,9 @@ def test_manifest_init_bad_flag(workspace) -> None:
 
 
 def test_manifest_init_write_failure(workspace, monkeypatch) -> None:
-    monkeypatch.setattr(config, "write_profile", lambda _p: (_ for _ in ()).throw(OSError("nope")))
+    monkeypatch.setattr(
+        config, "write_profile", lambda _p: (_ for _ in ()).throw(OSError("nope"))
+    )
     code, _, err = call(["manifest", "init", "--global"], workspace)
     assert code == 1
     assert "manifest init" in err
@@ -138,20 +149,26 @@ def test_permit_status_false_then_allow_then_true(workspace) -> None:
 
 def test_permit_allow_explicit_path(workspace) -> None:
     target = workspace / "elsewhere"
-    code, out, _ = call(["permit", "allow", str(target)], workspace)
+    code, out, err = call(["permit", "allow", str(target)], workspace)
     assert code == 0
-    assert str(target) in out
+    assert f"permitted: ref {_ref(str(target))}" in out
+    assert str(target) not in out
+    assert str(target) not in err
     assert config.is_permitted(str(target))
 
 
 def test_permit_unknown_action(workspace) -> None:
-    code, _, err = call(["permit", "wat"], workspace)
+    code, out, err = call(["permit", "wat"], workspace)
     assert code == 2
-    assert "unknown action" in err
+    assert f"permit: unknown action ref {_ref('wat')}" in err
+    assert "wat" not in out
+    assert "wat" not in err
 
 
 def test_permit_allow_failure(workspace, monkeypatch) -> None:
-    monkeypatch.setattr(config, "mark_permitted", lambda _p: (_ for _ in ()).throw(OSError("x")))
+    monkeypatch.setattr(
+        config, "mark_permitted", lambda _p: (_ for _ in ()).throw(OSError("x"))
+    )
     code, _, err = call(["permit", "allow"], workspace)
     assert code == 1
     assert "permit allow" in err
@@ -282,3 +299,30 @@ def test_parse_bool_true_token() -> None:
     )
     assert flags["raw"] is True
     assert rest == ["cmd"]
+
+
+def test_reference_digest_known_answer_vectors(workspace) -> None:
+    vectors = [
+        (["wat"], "wat", "unknown command: ref f00a787f7492a95e", 1, True),
+        (
+            ["manifest", "huh"],
+            "huh",
+            "manifest: unknown action ref e48510d1ff85568d",
+            2,
+            False,
+        ),
+        (
+            ["permit", "caf\u00e9"],
+            "caf\u00e9",
+            "permit: unknown action ref 850f7dc43910ff89",
+            2,
+            False,
+        ),
+    ]
+    for argv, raw, expected, expected_code, on_stdout in vectors:
+        code, out, err = call(argv, workspace)
+        assert code == expected_code
+        stream = out if on_stdout else err
+        assert expected in stream
+        assert raw not in out
+        assert raw not in err

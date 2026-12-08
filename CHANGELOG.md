@@ -22,6 +22,10 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 
 ### Security
 
+- Kept caller-supplied unknown commands, unknown manifest/permit actions, and
+  permit paths out of command reports across all four cores (Go, Python, Rust,
+  Node), emitting a fixed label and 16-hex SHA-256 reference digest (`ref <sha256[:16]>`)
+  in byte-identical lockstep.
 - Hardened all four cores (Go, Python, Rust, Node) to strip full ECMA-48 escape
   sequences (CSI, OSC, DCS/SOS/PM/APC, charset designators, and 2-byte escapes)
   to a fixed point before redaction and again after silence rules, preventing
