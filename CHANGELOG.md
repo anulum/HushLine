@@ -87,9 +87,9 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 - Unified the Rust and Node package names to `hushline` on crates.io and npm.
 - Every external GitHub Action is pinned by commit hash; a policy test refuses
   tag and branch references and `pip install` without hashes.
-- Rust core lock: `regex` 1.13.1, `serde` 1.0.229, `serde_json` 1.0.154.
+- Rust core lock: `regex` 1.13.1, `serde` 1.0.230, `serde_json` 1.0.157.
 - Node dev lock: `@types/node` 22.20.5; Python tooling locks: `certifi`
-  2026.10.23, `filelock` 4.2.10, `pytest` 9.2.0.
+  2026.10.23, `filelock` 4.3.3, `pytest` 9.2.0.
 - Workflows: every pinned action updated to its current release (`checkout`
   7.0.1, `setup-go` 7.0.0, `setup-node` 7.0.0, `setup-python` 7.0.0,
   `upload-artifact` 7.0.1, `codecov-action` 7.1.1, `scorecard-action` 2.4.4,
