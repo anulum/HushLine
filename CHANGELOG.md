@@ -25,6 +25,9 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 - Raised urllib3 to 2.8.1 in the development and audit locks of the Python core.
   The advisory that it repairs stands only in the repository of the package, so no
   audit tool reports it. HushLine itself does not install urllib3.
+- Raised msgpack to 1.2.4, platformdirs to 4.16.0 and filelock to 4.6.1 in the audit
+  lock of the Python core, for advisories of the same kind. Only the audit tool uses
+  them.
 - Kept caller-supplied unknown commands, unknown manifest/permit actions, and
   permit paths out of command reports across all four cores (Go, Python, Rust,
   Node), emitting a fixed label and 16-hex SHA-256 reference digest (`ref <sha256[:16]>`)
