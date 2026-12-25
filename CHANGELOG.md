@@ -28,6 +28,9 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 - Raised msgpack to 1.2.4, platformdirs to 4.16.0 and filelock to 4.6.1 in the audit
   lock of the Python core, for advisories of the same kind. Only the audit tool uses
   them.
+- Raised docutils to 0.23.2 in the development lock of the Python core, for
+  GHSA-c3cf-rq9c-2hg9 and GHSA-v94f-35v7-v735. The check of the package description
+  uses it; HushLine itself does not install it.
 - Kept caller-supplied unknown commands, unknown manifest/permit actions, and
   permit paths out of command reports across all four cores (Go, Python, Rust,
   Node), emitting a fixed label and 16-hex SHA-256 reference digest (`ref <sha256[:16]>`)
