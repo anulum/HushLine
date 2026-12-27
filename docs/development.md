@@ -63,9 +63,10 @@ installs from a hash-locked file under `cores/core-python/requirements/` with
 `--require-hashes`. `cores/core-python/tests/test_workflow_pins.py` fails on a
 tag or branch reference and on an install without hashes.
 
-The locks are regenerated with the command in the first line of each file.
-`.github/dependabot.yml` proposes updates weekly; an update lands as a normal
-reviewed change.
+The locks are regenerated with the command in the first line of each file. `uv`
+keeps the pins that the file already holds; add `--upgrade` to move every package
+to its newest release. `.github/dependabot.yml` proposes updates weekly; an update
+lands as a normal reviewed change.
 
 ## Required remote gates
 

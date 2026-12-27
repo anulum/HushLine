@@ -25,7 +25,7 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 - Raised urllib3 to 2.8.1 in the development and audit locks of the Python core.
   The advisory that it repairs stands only in the repository of the package, so no
   audit tool reports it. HushLine itself does not install urllib3.
-- Raised msgpack to 1.2.4, platformdirs to 4.16.0 and filelock to 4.6.1 in the audit
+- Raised msgpack to 1.2.4, platformdirs to 4.16.0 and filelock to 4.7.0 in the audit
   lock of the Python core, for advisories of the same kind. Only the audit tool uses
   them.
 - Raised docutils to 0.23.2 in the development lock of the Python core, for
@@ -97,8 +97,9 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 - Every external GitHub Action is pinned by commit hash; a policy test refuses
   tag and branch references and `pip install` without hashes.
 - Rust core lock: `regex` 1.13.1, `serde` 1.0.230, `serde_json` 1.0.157.
-- Node dev lock: `@types/node` 22.20.5; Python tooling locks: `certifi`
-  2026.10.23, `filelock` 4.3.3, `pytest` 9.2.0.
+- Node dev lock: `@types/node` 22.20.5; Python tooling locks: every package at its
+  newest release, among them `coverage` 7.18.1, `cryptography` 51.0.1, `pip` 26.3.1
+  and `pytest` 9.2.0.
 - Workflows: every pinned action updated to its current release (`checkout`
   7.0.1, `setup-go` 7.1.0, `setup-node` 7.2.0, `setup-python` 7.1.0,
   `upload-artifact` 7.0.2, `upload-pages-artifact` 5.0.1, `codecov-action` 7.2.0,
