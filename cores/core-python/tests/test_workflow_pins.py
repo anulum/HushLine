@@ -83,7 +83,7 @@ def test_every_pip_install_in_a_workflow_requires_hashes() -> None:
         text = (ROOT / name).read_text(encoding="utf-8")
         # Every line counts, so an install inside a multi-line script is seen as well.
         installs += [line.strip() for line in text.splitlines() if "pip install" in line]
-    assert len(installs) == 3
+    assert len(installs) == 4
     for run in installs:
         assert "--require-hashes -r " in run, run
         assert "--upgrade" not in run, run

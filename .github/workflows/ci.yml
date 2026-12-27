@@ -107,6 +107,16 @@ jobs:
           PY
       - name: twine metadata check
         run: python -m twine check dist/*
+      # The package promises every Python from 3.11 on. The same lock serves the newest
+      # release, so the tests run there as well; build and coverage report stay on 3.12.
+      - name: setup newest python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - name: install tooling on the newest python
+        run: python -m pip install --disable-pip-version-check --require-hashes -r requirements/dev.txt
+      - name: test on the newest python
+        run: python -m pytest --cov=hushline_core --cov-report=term-missing
 
   core-rust:
     name: core-rust
