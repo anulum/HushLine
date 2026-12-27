@@ -117,7 +117,9 @@ def _marked_pins(text: str) -> list[str]:
 def _job(text: str, name: str) -> list[str]:
     """Return the lines of one job in a workflow, without the job header."""
     lines = text.splitlines()
-    start = lines.index(f"  {name}:")
+    header = f"  {name}:"
+    assert header in lines, f"{name}: the workflow has no such job"
+    start = lines.index(header)
     block: list[str] = []
     for line in lines[start + 1 :]:
         if JOB_HEADER.match(line):
@@ -191,7 +193,7 @@ def test_the_job_reader_stops_at_the_next_job() -> None:
     )
     assert _runs(_job(text, "first")) == ["one"]
     assert _runs(_job(text, "second")) == ["two"]
-    with pytest.raises(ValueError, match="is not in list"):
+    with pytest.raises(AssertionError, match="third: the workflow has no such job"):
         _job(text, "third")
 
 
