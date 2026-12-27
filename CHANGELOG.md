@@ -75,6 +75,9 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 - Hash-locked Python tooling for CI and publishing
   (`cores/core-python/requirements/`), a Dependabot configuration, and REUSE
   annotations covering the requirements lock inputs and locks.
+- The tests of the Go core also run on the newest Go release, those of the Python core
+  on Python 3.15, and those of the Node core on the newest LTS line of Node.js. The
+  oldest supported versions stay Go 1.22, Python 3.11 and Node.js 22.
 - Text and data mining reservation (EU DSM Art. 4(3)).
 
 ### Changed

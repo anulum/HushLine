@@ -65,6 +65,25 @@ npx tsc --noEmit
 node --test
 ```
 
+## Versions kept behind the newest release
+
+Before every push the whole tool chain is compared with its sources: the Python, Rust
+and npm locks, the Actions, and the languages that CI installs. Every version moves to
+the newest compatible release, in every place that names it. A version may stay behind
+only with a reason in this list:
+
+- **`go 1.22` in `go.mod`.** It is the oldest Go that may build the module, a promise to
+  everybody who installs it, and not the toolchain. CI runs the checks on 1.22 and on the
+  newest release.
+- **Python 3.12** builds the package and installs the audit tool, because the two locks
+  are compiled for it. The locks and these jobs move together. The tests also run on 3.15.
+- **Node.js 22** is the oldest line that the Node core supports. The tests also run on the
+  newest line with long-term support.
+- **`@types/node` 22**, and `undici-types` 6.21 that it asks for, follow that oldest line,
+  so newer interfaces cannot be used by mistake.
+- **Old on purpose:** the locks in `tools/lock_audit_controls/`. Each names a release with
+  a published advisory, and the audit has to fail on it.
+
 ## Pull request expectations
 
 - One responsibility per pull request.
