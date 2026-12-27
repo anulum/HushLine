@@ -100,10 +100,10 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 - Node dev lock: `@types/node` 22.20.5; Python tooling locks: `certifi`
   2026.10.23, `filelock` 4.3.3, `pytest` 9.2.0.
 - Workflows: every pinned action updated to its current release (`checkout`
-  7.0.1, `setup-go` 7.0.0, `setup-node` 7.0.0, `setup-python` 7.0.0,
-  `upload-artifact` 7.0.1, `codecov-action` 7.1.1, `scorecard-action` 2.4.4,
-  `codeql-action` 4.38.2, `gh-action-pypi-publish` 1.14.2, `install-action`
-  2.87.26).
+  7.0.1, `setup-go` 7.1.0, `setup-node` 7.2.0, `setup-python` 7.1.0,
+  `upload-artifact` 7.0.2, `upload-pages-artifact` 5.0.1, `codecov-action` 7.2.0,
+  `scorecard-action` 2.6.0, `codeql-action` 4.39.7, `gh-action-pypi-publish`
+  1.14.3, `install-action` 2.91.10).
 - Updated `CITATION.cff` and this changelog to align with all tagged releases
   through `v0.1.7`.
 
