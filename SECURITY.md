@@ -19,7 +19,7 @@ versions are not maintained; upgrade to the latest release.
 
 | Component | Supported runtime baseline |
 | --- | --- |
-| Go reference core | Go 1.22 or newer |
+| Go reference core | Go 1.22 or newer (CI qualifies 1.22 and the newest release) |
 | Python core (`hushline_core`) | Python 3.11 or newer (CI qualifies 3.12) |
 | Rust core | Current stable Rust toolchain |
 | Node core | Node.js 22 LTS |

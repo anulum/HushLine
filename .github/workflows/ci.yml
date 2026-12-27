@@ -50,6 +50,23 @@ jobs:
       - name: verify fmt
         run: |
           test -z "$(gofmt -s -l . | tee /tmp/gofmt.out && cat /tmp/gofmt.out)"
+      # The steps above run on the oldest Go that go.mod promises. Go itself repairs
+      # only its two newest releases, so the newest has to pass the checks as well.
+      - name: setup newest go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: newest go version
+        run: go version
+      - name: newest go build
+        run: go build -buildvcs=false ./...
+      - name: newest go vet
+        run: go vet ./...
+      - name: newest go test
+        run: go test -race ./...
+      - name: newest go fmt
+        run: test -z "$(gofmt -s -l . | tee /dev/stderr)"
 
   core-python:
     name: core-python
