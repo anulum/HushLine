@@ -96,7 +96,8 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 - Unified the Rust and Node package names to `hushline` on crates.io and npm.
 - Every external GitHub Action is pinned by commit hash; a policy test refuses
   tag and branch references and `pip install` without hashes.
-- Rust core lock: `regex` 1.13.1, `serde` 1.0.230, `serde_json` 1.0.157.
+- Rust core lock: every crate at its newest release, among them `regex` 1.13.2,
+  `serde` 1.0.230 and `serde_json` 1.0.157.
 - Node dev lock: `@types/node` 22.20.5; Python tooling locks: every package at its
   newest release, among them `coverage` 7.18.1, `cryptography` 51.0.1, `pip` 26.3.1
   and `pytest` 9.2.0.
