@@ -90,6 +90,8 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 - Migrated `cores/core-node/tsconfig.json` from deprecated `commonjs`/`node`
   resolution to `nodenext`/`nodenext` for TypeScript 7 compatibility and
   removed the `typescript` major-update ignore rule in `.github/dependabot.yml`.
+- The Node core is built with TypeScript 7.1.2 instead of 5.9.3. The JavaScript
+  that it ships does not change by a byte.
 - Aligned the Go module path in `go.mod` and internal Go imports from
   `github.com/local/hushline` to the canonical repository path
   `github.com/anulum/HushLine`.
@@ -98,9 +100,9 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
   tag and branch references and `pip install` without hashes.
 - Rust core lock: every crate at its newest release, among them `regex` 1.13.2,
   `serde` 1.0.230 and `serde_json` 1.0.157.
-- Node dev lock: `@types/node` 22.20.5; Python tooling locks: every package at its
-  newest release, among them `coverage` 7.18.1, `cryptography` 51.0.1, `pip` 26.3.1
-  and `pytest` 9.2.0.
+- Node dev lock: `typescript` 7.1.2, `@types/node` 22.20.8; Python tooling locks:
+  every package at its newest release, among them `coverage` 7.18.1,
+  `cryptography` 51.0.1, `pip` 26.3.1 and `pytest` 9.2.0.
 - Workflows: every pinned action updated to its current release (`checkout`
   7.0.1, `setup-go` 7.1.0, `setup-node` 7.2.0, `setup-python` 7.1.0,
   `upload-artifact` 7.0.2, `upload-pages-artifact` 5.0.1, `codecov-action` 7.2.0,
