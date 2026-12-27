@@ -158,6 +158,16 @@ jobs:
         run: npm ci
       - name: test
         run: npm test
+      # Node.js 22 is the oldest line that the core supports. The newest line with
+      # long-term support runs the same tests.
+      - name: setup newest node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - name: newest node version
+        run: node --version
+      - name: test on the newest node
+        run: npm test
 
   lock-audit:
     # Every committed dependency lock is audited against its advisory database

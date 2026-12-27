@@ -22,7 +22,7 @@ versions are not maintained; upgrade to the latest release.
 | Go reference core | Go 1.22 or newer (CI qualifies 1.22 and the newest release) |
 | Python core (`hushline_core`) | Python 3.11 or newer (CI qualifies 3.12 and 3.15) |
 | Rust core | Current stable Rust toolchain |
-| Node core | Node.js 22 LTS |
+| Node core | Node.js 22 LTS (CI qualifies 22 and the newest LTS line) |
 
 ## Reporting a vulnerability
 
