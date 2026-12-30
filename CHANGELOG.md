@@ -15,6 +15,9 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 
 ### Documentation
 
+- Added `ARCHITECTURE.md`: the four parts of a core, the order of the rules, the trust
+  boundaries and the exit codes. The README now names the user's private permit store;
+  it had named a file inside the repository, which no core trusts.
 - The README ends with the PROTOSCIENCE, ANULUM and Fortis Studio logos at fixed
   heights. `docs/assets/brand/` carries the owner's brand kit (PROTOSCIENCE, the
   ANULUM "aaa" mark and the AGENTIC emblem and logo) as byte-identical copies

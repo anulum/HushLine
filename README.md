@@ -90,8 +90,10 @@ hushline permit allow
 `mute` runs the child process and routes output through the configured muting
 pipeline.
 
-`permit` stores a local marker file in `.hushline/permitted` so only approved
-directories execute when `require_permit` is enabled.
+`permit allow` writes a marker into the private permit store of the user, outside
+the repository. With `require_permit` enabled, commands run only in directories
+that have one. [ARCHITECTURE.md](ARCHITECTURE.md) describes the parts and their
+trust boundaries.
 
 ## Configuration
 
