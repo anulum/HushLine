@@ -188,7 +188,7 @@ fn mute(args: &[String], out: &mut dyn Write, err: &mut dyn Write, cwd: &Path) -
     if max_width > 0 {
         profile.max_line_width = max_width;
     }
-    profile.preserve_errors = flag_bool_default(&flags, "pipe-errors", true);
+    profile.preserve_errors = flag_bool_default(&flags, "pipe-errors", profile.preserve_errors);
 
     if profile.require_permit && !config::is_permitted(cwd) {
         let _ = writeln!(

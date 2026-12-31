@@ -182,6 +182,66 @@ test("mute pipe-errors false discards stderr", () => {
   assert.ok(!r.err.includes("boom"));
 });
 
+function writeGlobalProfile(json: string): void {
+  const target = config.globalProfilePath();
+  assert.ok(target);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, json);
+}
+
+test("mute honours user global preserve_errors false without flag", () => {
+  const work = workspace();
+  writeGlobalProfile('{"preserve_errors": false}');
+  const r = call(["mute", "--", "sh", "-c", "printf out; printf boom 1>&2"], work);
+  assert.equal(r.code, 0);
+  assert.equal(r.out, "out\n");
+  assert.equal(r.err, "");
+});
+
+test("mute ignores local preserve_errors false without flag", () => {
+  const work = workspace();
+  writeLocalProfile(work, '{"preserve_errors": false}');
+  const r = call(["mute", "--", "sh", "-c", "printf out; printf boom 1>&2"], work);
+  assert.equal(r.code, 0);
+  assert.equal(r.out, "out\n");
+  assert.equal(r.err, "boom\n");
+});
+
+test("mute local preserve_errors true tightens global false", () => {
+  const work = workspace();
+  writeGlobalProfile('{"preserve_errors": false}');
+  writeLocalProfile(work, '{"preserve_errors": true}');
+  const r = call(["mute", "--", "sh", "-c", "printf out; printf boom 1>&2"], work);
+  assert.equal(r.code, 0);
+  assert.equal(r.out, "out\n");
+  assert.equal(r.err, "boom\n");
+});
+
+test("mute explicit pipe-errors true overrides user global false", () => {
+  const work = workspace();
+  writeGlobalProfile('{"preserve_errors": false}');
+  const r = call(
+    ["mute", "--pipe-errors=true", "--", "sh", "-c", "printf out; printf boom 1>&2"],
+    work,
+  );
+  assert.equal(r.code, 0);
+  assert.equal(r.out, "out\n");
+  assert.equal(r.err, "boom\n");
+});
+
+test("mute explicit pipe-errors false overrides profile true", () => {
+  const work = workspace();
+  writeGlobalProfile('{"preserve_errors": true}');
+  writeLocalProfile(work, '{"preserve_errors": true}');
+  const r = call(
+    ["mute", "--pipe-errors=false", "--", "sh", "-c", "printf out; printf boom 1>&2"],
+    work,
+  );
+  assert.equal(r.code, 0);
+  assert.equal(r.out, "out\n");
+  assert.equal(r.err, "");
+});
+
 test("mute max-lines marker", () => {
   const work = workspace();
   const r = call(["mute", "--max-lines", "1", "--raw", "--", "printf", "a\\nb\\nc\\n"], work);

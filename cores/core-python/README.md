@@ -37,6 +37,7 @@ hushline-python-core version
 
 Behaviour matches the Go reference core exactly: identical default profile,
 config merge order, redaction, ANSI stripping, line truncation, and exit codes.
+Passing `--pipe-errors` overrides `preserve_errors` from the profile for one run.
 
 ## Build locally
 

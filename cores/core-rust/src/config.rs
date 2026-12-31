@@ -123,7 +123,9 @@ fn apply_patch(base: &mut Config, patch: ProfilePatch, untrusted_local: bool) {
         }
     }
     if let Some(value) = patch.preserve_errors {
-        base.preserve_errors = value;
+        if !untrusted_local || value {
+            base.preserve_errors = value;
+        }
     }
     if let Some(value) = patch.require_permit {
         if !untrusted_local || value {

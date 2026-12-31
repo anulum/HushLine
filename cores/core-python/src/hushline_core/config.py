@@ -154,7 +154,8 @@ def _apply_patch(
         value = raw["preserve_errors"]
         if not isinstance(value, bool):
             raise ProfileError(f"{source}: preserve_errors must be a boolean")
-        preserve_errors = value
+        if not untrusted_local or value:
+            preserve_errors = value
 
     if "require_permit" in raw:
         value = raw["require_permit"]

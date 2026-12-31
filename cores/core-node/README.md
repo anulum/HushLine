@@ -48,5 +48,6 @@ npm test
 - `hushline permit [status|allow] [path]`
 - `hushline version`
 
-The `bin` entry installs the command as `hushline`. No telemetry or network
-access is present.
+The `bin` entry installs the command as `hushline`. Passing `--pipe-errors`
+overrides `preserve_errors` from the profile for one run. No telemetry or
+network access is present.

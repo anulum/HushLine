@@ -28,16 +28,18 @@
 
 ### Error path behavior
 
-If `preserve_errors` is true, stderr is passed through the same line muting pipeline.
-If false, stderr is consumed but dropped.
+If `preserve_errors` is true (the default), stderr is passed through the same line muting
+pipeline. If false, stderr is consumed and dropped. Only the user's global profile may set
+`preserve_errors` to false; a repository-local profile cannot switch stderr off.
 
 ### Profile trust boundary and permit enforcement
 
 Global profiles (`$XDG_CONFIG_HOME/hushline/profile.json`) hold full user
 authority. Repository-local profiles (`<cwd>/.hushline/profile.json`) are
 applied monotonically: they may append mask or silence rules and tighten
-`max_lines`, `line_width`, `strip_ansi`, or `require_permit`, but cannot relax
-security controls set by defaults or the user's global profile.
+`max_lines`, `line_width`, `strip_ansi`, `preserve_errors`, or `require_permit`,
+but cannot relax security controls or switch `preserve_errors` off when set by
+defaults or the user's global profile.
 
 When `require_permit` is true, command execution is blocked unless the
 canonical target directory has a permit marker in the user's private permit
@@ -68,7 +70,7 @@ Permit store:
 - `--max-lines <N>`
 - `--max-width <N>`
 - `--raw` to bypass all muting
-- `--pipe-errors <bool>` to route stderr through the same muter
+- `--pipe-errors=<bool>` to override `preserve_errors` for one run and route or discard stderr
 - `--timeout <seconds>`
 
 `hushline manifest`

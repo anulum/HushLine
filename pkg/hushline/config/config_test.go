@@ -67,12 +67,12 @@ func TestLoadProfileGlobalOverridesAndLocalMonotonicHardening(t *testing.T) {
 	if !cfg.RequirePermit {
 		t.Fatalf("RequirePermit = false, untrusted local profile must not disable global require_permit")
 	}
-	if cfg.PreserveErrors {
-		t.Fatalf("PreserveErrors = true, want local preserve_errors=false honoured")
+	if !cfg.PreserveErrors {
+		t.Fatalf("PreserveErrors = false, untrusted local profile must not disable stderr output")
 	}
 
-	// Global profile CAN disable strip_ansi when the user explicitly requests it globally.
-	if err := os.WriteFile(globalPath, []byte(`{"strip_ansi": false, "require_permit": false}`), 0o600); err != nil {
+	// Global profile CAN disable strip_ansi and preserve_errors when the user explicitly requests it globally.
+	if err := os.WriteFile(globalPath, []byte(`{"strip_ansi": false, "preserve_errors": false, "require_permit": false}`), 0o600); err != nil {
 		t.Fatalf("rewrite global profile: %v", err)
 	}
 	if err := os.Remove(localPath); err != nil {
@@ -84,6 +84,20 @@ func TestLoadProfileGlobalOverridesAndLocalMonotonicHardening(t *testing.T) {
 	}
 	if cfgGlobalOff.StripANSI {
 		t.Fatalf("StripANSI = true, want explicit global false honoured")
+	}
+	if cfgGlobalOff.PreserveErrors {
+		t.Fatalf("PreserveErrors = true, want explicit global false honoured")
+	}
+	// Untrusted local profile MAY tighten preserve_errors back to true.
+	if err := os.WriteFile(localPath, []byte(`{"preserve_errors": true}`), 0o600); err != nil {
+		t.Fatalf("write local tighten profile: %v", err)
+	}
+	cfgLocalTighten, err := LoadProfile(cwd)
+	if err != nil {
+		t.Fatalf("LoadProfile local tighten returned error: %v", err)
+	}
+	if !cfgLocalTighten.PreserveErrors {
+		t.Fatalf("PreserveErrors = false, want local preserve_errors=true tightening honoured")
 	}
 }
 

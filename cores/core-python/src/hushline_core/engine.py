@@ -146,7 +146,6 @@ def _mute(argv: Sequence[str], out: TextIO, err: TextIO, cwd: str) -> int:
             argv,
             bool_flags={"raw", "pipe-errors"},
             int_flags={"max-lines", "max-width", "timeout"},
-            defaults={"pipe-errors": True},
         )
     except _FlagError as exc:
         err.write(f"mute options: {exc}\n")
@@ -164,7 +163,11 @@ def _mute(argv: Sequence[str], out: TextIO, err: TextIO, cwd: str) -> int:
 
     max_lines = int(flags.get("max-lines", 0))
     max_width = int(flags.get("max-width", 0))
-    preserve_errors = bool(flags.get("pipe-errors", True))
+    preserve_errors = (
+        bool(flags["pipe-errors"])
+        if "pipe-errors" in flags
+        else profile.preserve_errors
+    )
     profile = replace(
         profile,
         max_output_lines=max_lines if max_lines > 0 else profile.max_output_lines,

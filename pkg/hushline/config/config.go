@@ -136,7 +136,9 @@ func mergePatch(base *Config, next profilePatch, untrustedLocal bool) {
 		}
 	}
 	if next.PreserveErrors != nil {
-		base.PreserveErrors = *next.PreserveErrors
+		if !untrustedLocal || *next.PreserveErrors {
+			base.PreserveErrors = *next.PreserveErrors
+		}
 	}
 	if next.RequirePermit != nil {
 		if !untrustedLocal || *next.RequirePermit {

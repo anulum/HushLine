@@ -117,6 +117,13 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 - Updated `CITATION.cff` and this changelog to align with all tagged releases
   through `v0.1.7`.
 
+### Fixed
+
+- `hushline mute` now honours `preserve_errors` from the merged profile across
+  the Go, Python, Rust, and Node cores unless `--pipe-errors` is given for that
+  run, accepting `preserve_errors: false` only from the user's global profile so
+  a repository-local profile cannot switch stderr off.
+
 ## [0.1.7] - 2026-06-20
 
 ### Added

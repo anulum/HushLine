@@ -129,7 +129,7 @@ function applyPatch(
   }
   for (const [key, field, monotonicTrue] of [
     ["strip_ansi", "stripAnsi", true],
-    ["preserve_errors", "preserveErrors", false],
+    ["preserve_errors", "preserveErrors", true],
     ["require_permit", "requirePermit", true],
   ] as const) {
     if (key in raw) {

@@ -224,6 +224,93 @@ fn mute_pipe_errors_false_discards_stderr() {
     assert!(!err.contains("boom"));
 }
 
+fn write_global_profile(json: &str) {
+    let target = config::global_profile_path().expect("global profile path");
+    fs::create_dir_all(target.parent().unwrap()).unwrap();
+    fs::write(target, json).unwrap();
+}
+
+#[test]
+fn mute_honours_user_global_preserve_errors_false_without_flag() {
+    let ws = workspace();
+    write_global_profile(r#"{"preserve_errors": false}"#);
+    let (code, out, err) = run(
+        &["mute", "--", "sh", "-c", "printf out; printf boom 1>&2"],
+        &ws.work,
+    );
+    assert_eq!(code, 0);
+    assert_eq!(out, "out\n");
+    assert_eq!(err, "");
+}
+
+#[test]
+fn mute_ignores_local_preserve_errors_false_without_flag() {
+    let ws = workspace();
+    write_local_profile(&ws.work, r#"{"preserve_errors": false}"#);
+    let (code, out, err) = run(
+        &["mute", "--", "sh", "-c", "printf out; printf boom 1>&2"],
+        &ws.work,
+    );
+    assert_eq!(code, 0);
+    assert_eq!(out, "out\n");
+    assert_eq!(err, "boom\n");
+}
+
+#[test]
+fn mute_local_preserve_errors_true_tightens_global_false() {
+    let ws = workspace();
+    write_global_profile(r#"{"preserve_errors": false}"#);
+    write_local_profile(&ws.work, r#"{"preserve_errors": true}"#);
+    let (code, out, err) = run(
+        &["mute", "--", "sh", "-c", "printf out; printf boom 1>&2"],
+        &ws.work,
+    );
+    assert_eq!(code, 0);
+    assert_eq!(out, "out\n");
+    assert_eq!(err, "boom\n");
+}
+
+#[test]
+fn mute_explicit_pipe_errors_true_overrides_user_global_false() {
+    let ws = workspace();
+    write_global_profile(r#"{"preserve_errors": false}"#);
+    let (code, out, err) = run(
+        &[
+            "mute",
+            "--pipe-errors=true",
+            "--",
+            "sh",
+            "-c",
+            "printf out; printf boom 1>&2",
+        ],
+        &ws.work,
+    );
+    assert_eq!(code, 0);
+    assert_eq!(out, "out\n");
+    assert_eq!(err, "boom\n");
+}
+
+#[test]
+fn mute_explicit_pipe_errors_false_overrides_profile_true() {
+    let ws = workspace();
+    write_global_profile(r#"{"preserve_errors": true}"#);
+    write_local_profile(&ws.work, r#"{"preserve_errors": true}"#);
+    let (code, out, err) = run(
+        &[
+            "mute",
+            "--pipe-errors=false",
+            "--",
+            "sh",
+            "-c",
+            "printf out; printf boom 1>&2",
+        ],
+        &ws.work,
+    );
+    assert_eq!(code, 0);
+    assert_eq!(out, "out\n");
+    assert_eq!(err, "");
+}
+
 #[test]
 fn mute_max_lines_marker() {
     let ws = workspace();

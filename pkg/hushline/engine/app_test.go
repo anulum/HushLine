@@ -234,6 +234,111 @@ func TestRunPipeErrorsFalseDiscardsStderr(t *testing.T) {
 	}
 }
 
+func TestRunHonoursUserGlobalPreserveErrorsFalseWithoutFlag(t *testing.T) {
+	xdg := filepath.Join(t.TempDir(), "xdg")
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	cwd := t.TempDir()
+	chdir(t, cwd)
+	if err := os.MkdirAll(filepath.Join(xdg, "hushline"), 0o700); err != nil {
+		t.Fatalf("create global profile directory: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(xdg, "hushline", "profile.json"), []byte(`{"preserve_errors": false}`), 0o600); err != nil {
+		t.Fatalf("write global profile: %v", err)
+	}
+
+	exitCode, stdout, stderr := captureRun(t, []string{"mute", "--", "sh", "-c", "printf out; printf boom >&2"})
+
+	if exitCode != 0 {
+		t.Fatalf("exit code = %d, want 0", exitCode)
+	}
+	if stdout != "out\n" {
+		t.Fatalf("stdout = %q, want out", stdout)
+	}
+	if stderr != "" {
+		t.Fatalf("stderr = %q, want discarded", stderr)
+	}
+}
+
+func TestRunIgnoresLocalPreserveErrorsFalseWithoutFlag(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(t.TempDir(), "xdg"))
+	cwd := t.TempDir()
+	chdir(t, cwd)
+	if err := os.MkdirAll(filepath.Join(cwd, ".hushline"), 0o700); err != nil {
+		t.Fatalf("create local profile directory: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(cwd, ".hushline", "profile.json"), []byte(`{"preserve_errors": false}`), 0o600); err != nil {
+		t.Fatalf("write local profile: %v", err)
+	}
+
+	exitCode, stdout, stderr := captureRun(t, []string{"mute", "--", "sh", "-c", "printf out; printf boom >&2"})
+
+	if exitCode != 0 {
+		t.Fatalf("exit code = %d, want 0", exitCode)
+	}
+	if stdout != "out\n" {
+		t.Fatalf("stdout = %q, want out", stdout)
+	}
+	if stderr != "boom\n" {
+		t.Fatalf("stderr = %q, want boom (local preserve_errors=false must not silence stderr)", stderr)
+	}
+}
+
+func TestRunExplicitPipeErrorsTrueOverridesUserGlobalFalse(t *testing.T) {
+	xdg := filepath.Join(t.TempDir(), "xdg")
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	cwd := t.TempDir()
+	chdir(t, cwd)
+	if err := os.MkdirAll(filepath.Join(xdg, "hushline"), 0o700); err != nil {
+		t.Fatalf("create global profile directory: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(xdg, "hushline", "profile.json"), []byte(`{"preserve_errors": false}`), 0o600); err != nil {
+		t.Fatalf("write global profile: %v", err)
+	}
+
+	exitCode, stdout, stderr := captureRun(t, []string{"mute", "--pipe-errors=true", "--", "sh", "-c", "printf out; printf boom >&2"})
+
+	if exitCode != 0 {
+		t.Fatalf("exit code = %d, want 0", exitCode)
+	}
+	if stdout != "out\n" {
+		t.Fatalf("stdout = %q, want out", stdout)
+	}
+	if stderr != "boom\n" {
+		t.Fatalf("stderr = %q, want boom", stderr)
+	}
+}
+
+func TestRunExplicitPipeErrorsFalseOverridesProfileTrue(t *testing.T) {
+	xdg := filepath.Join(t.TempDir(), "xdg")
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	cwd := t.TempDir()
+	chdir(t, cwd)
+	if err := os.MkdirAll(filepath.Join(xdg, "hushline"), 0o700); err != nil {
+		t.Fatalf("create global profile directory: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(xdg, "hushline", "profile.json"), []byte(`{"preserve_errors": true}`), 0o600); err != nil {
+		t.Fatalf("write global profile: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Join(cwd, ".hushline"), 0o700); err != nil {
+		t.Fatalf("create local profile directory: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(cwd, ".hushline", "profile.json"), []byte(`{"preserve_errors": true}`), 0o600); err != nil {
+		t.Fatalf("write local profile: %v", err)
+	}
+
+	exitCode, stdout, stderr := captureRun(t, []string{"mute", "--pipe-errors=false", "--", "sh", "-c", "printf out; printf boom >&2"})
+
+	if exitCode != 0 {
+		t.Fatalf("exit code = %d, want 0", exitCode)
+	}
+	if stdout != "out\n" {
+		t.Fatalf("stdout = %q, want out", stdout)
+	}
+	if stderr != "" {
+		t.Fatalf("stderr = %q, want discarded", stderr)
+	}
+}
+
 func TestRunReportsTimeout(t *testing.T) {
 	exitCode, _, stderr := captureRun(t, []string{"mute", "--timeout", "1", "--", "sh", "-c", "sleep 2"})
 

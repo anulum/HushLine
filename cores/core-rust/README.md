@@ -46,5 +46,6 @@ cargo fmt --check
 - `hushline permit [status|allow] [path]`
 - `hushline version`
 
-The binary target is named `hushline`. This core has no telemetry or network
-dependencies.
+The binary target is named `hushline`. Passing `--pipe-errors` overrides
+`preserve_errors` from the profile for one run. This core has no telemetry or
+network dependencies.

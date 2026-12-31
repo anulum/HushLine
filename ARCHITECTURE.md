@@ -58,12 +58,14 @@ patterns. A pattern sees one line: a secret spread over several lines is not rec
 | --- | --- | --- |
 | built-in defaults | full | token formats of common providers are masked without a profile |
 | global profile in the user's configuration directory | full | may relax and tighten |
-| `.hushline/profile.json` in the working directory | none, it can come with a repository | may add patterns, lower limits and ask for a permit; cannot relax any of them |
+| `.hushline/profile.json` in the working directory | none, it can come with a repository | may add patterns, lower limits, keep stderr on (`preserve_errors: true`), and ask for a permit; cannot relax any of them or switch stderr off |
 | permit marker | the user's own store alone | a marker inside a repository counts for nothing |
 | output of the child | none | shaped, never executed or interpreted |
 
-The option `--pipe-errors`, on by default, decides alone whether stderr is shown. The key
-`preserve_errors` of a profile is read, but the option replaces it on every run.
+The profile key `preserve_errors`, on by default, decides whether stderr passes through the
+muting pipeline or is drained. Only the user's global profile may set `preserve_errors` to
+`false`; a repository-local profile cannot switch stderr off. Passing `--pipe-errors`
+overrides `preserve_errors` for one run.
 
 When `require_permit` is on, a command runs only in a directory the user has allowed. The
 marker's name is the SHA-256 digest of the directory's real path, so a symbolic link leads

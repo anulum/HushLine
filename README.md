@@ -88,7 +88,8 @@ hushline permit allow
 - `hushline version`
 
 `mute` runs the child process and routes output through the configured muting
-pipeline.
+pipeline. Passing `--pipe-errors` overrides `preserve_errors` from the profile
+for one run.
 
 `permit allow` writes a marker into the private permit store of the user, outside
 the repository. With `require_permit` enabled, commands run only in directories

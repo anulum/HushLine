@@ -204,6 +204,59 @@ def test_mute_pipe_errors_false_discards_stderr(workspace) -> None:
     assert "boom" not in err
 
 
+def _write_global_profile(payload: object) -> None:
+    raw = config.global_profile_path()
+    assert raw
+    target = Path(raw)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(payload), encoding="utf-8")
+
+
+def test_mute_honours_user_global_preserve_errors_false_without_flag(workspace) -> None:
+    _write_global_profile({"preserve_errors": False})
+    code, out, err = call(
+        ["mute", "--", "sh", "-c", "printf out; printf boom 1>&2"],
+        workspace,
+    )
+    assert code == 0
+    assert out == "out\n"
+    assert err == ""
+
+
+def test_mute_ignores_local_preserve_errors_false_without_flag(workspace) -> None:
+    _write_local_profile(workspace, {"preserve_errors": False})
+    code, out, err = call(
+        ["mute", "--", "sh", "-c", "printf out; printf boom 1>&2"],
+        workspace,
+    )
+    assert code == 0
+    assert out == "out\n"
+    assert err == "boom\n"
+
+
+def test_mute_explicit_pipe_errors_true_overrides_user_global_false(workspace) -> None:
+    _write_global_profile({"preserve_errors": False})
+    code, out, err = call(
+        ["mute", "--pipe-errors=true", "--", "sh", "-c", "printf out; printf boom 1>&2"],
+        workspace,
+    )
+    assert code == 0
+    assert out == "out\n"
+    assert err == "boom\n"
+
+
+def test_mute_explicit_pipe_errors_false_overrides_profile_true(workspace) -> None:
+    _write_global_profile({"preserve_errors": True})
+    _write_local_profile(workspace, {"preserve_errors": True})
+    code, out, err = call(
+        ["mute", "--pipe-errors=false", "--", "sh", "-c", "printf out; printf boom 1>&2"],
+        workspace,
+    )
+    assert code == 0
+    assert out == "out\n"
+    assert err == ""
+
+
 def test_mute_max_lines_flag(workspace) -> None:
     # --raw keeps line content verbatim so the truncation marker is unambiguous.
     code, out, _ = call(

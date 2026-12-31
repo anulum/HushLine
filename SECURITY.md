@@ -54,8 +54,8 @@ vulnerability, a remediation plan with a target timeline based on severity.
   (`$XDG_CONFIG_HOME/hushline/profile.json`) hold full operator authority.
   Repository-local `.hushline/profile.json` files are applied monotonically:
   they may append redaction/silence rules and tighten output bounds or permit
-  requirements, but cannot disable `strip_ansi`, disable global
-  `require_permit`, or relax output ceilings.
+  requirements, but cannot disable `strip_ansi`, disable `preserve_errors`,
+  disable global `require_permit`, or relax output ceilings.
 - **User-scoped permit store:** Directory permit markers live exclusively in the
   user's private configuration directory
   (`$XDG_CONFIG_HOME/hushline/permits/<sha256>.permit`). Committed repository

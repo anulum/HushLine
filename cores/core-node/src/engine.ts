@@ -156,7 +156,7 @@ function mute(args: string[], out: Writer, err: Writer, cwd: string): number {
   if (maxWidth > 0) {
     profile.maxLineWidth = maxWidth;
   }
-  profile.preserveErrors = flagBoolDefault(flags, "pipe-errors", true);
+  profile.preserveErrors = flagBoolDefault(flags, "pipe-errors", profile.preserveErrors);
 
   if (profile.requirePermit && !config.isPermitted(cwd)) {
     err(

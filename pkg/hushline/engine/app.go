@@ -29,13 +29,14 @@ import (
 var errMissingCommand = errors.New("missing command")
 
 type muteOptions struct {
-	keepRaw     bool
-	pipeErrors  bool
-	maxLines    int
-	maxWidth    int
-	timeout     int
-	command     string
-	commandArgs []string
+	keepRaw       bool
+	pipeErrors    bool
+	hasPipeErrors bool
+	maxLines      int
+	maxWidth      int
+	timeout       int
+	command       string
+	commandArgs   []string
 }
 
 func parseManifestInitOptions(argv []string) (bool, bool, error) {
@@ -53,13 +54,19 @@ func parseMuteOptions(argv []string) (muteOptions, error) {
 	fs := flag.NewFlagSet("mute", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	keepRaw := fs.Bool("raw", false, "bypass silence muting")
-	pipeErrors := fs.Bool("pipe-errors", true, "forward stderr through pipeline")
+	pipeErrors := fs.Bool("pipe-errors", true, "route stderr through pipeline (overrides profile preserve_errors)")
 	maxLines := fs.Int("max-lines", 0, "override max output lines")
 	maxWidth := fs.Int("max-width", 0, "override max line width")
 	timeout := fs.Int("timeout", 0, "timeout in seconds")
 	if err := fs.Parse(argv); err != nil {
 		return muteOptions{}, err
 	}
+	hasPipeErrors := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "pipe-errors" {
+			hasPipeErrors = true
+		}
+	})
 
 	args := fs.Args()
 	if len(args) > 0 && args[0] == "--" {
@@ -70,13 +77,14 @@ func parseMuteOptions(argv []string) (muteOptions, error) {
 	}
 
 	return muteOptions{
-		keepRaw:     *keepRaw,
-		pipeErrors:  *pipeErrors,
-		maxLines:    *maxLines,
-		maxWidth:    *maxWidth,
-		timeout:     *timeout,
-		command:     args[0],
-		commandArgs: args[1:],
+		keepRaw:       *keepRaw,
+		pipeErrors:    *pipeErrors,
+		hasPipeErrors: hasPipeErrors,
+		maxLines:      *maxLines,
+		maxWidth:      *maxWidth,
+		timeout:       *timeout,
+		command:       args[0],
+		commandArgs:   args[1:],
 	}, nil
 }
 
@@ -217,7 +225,9 @@ func muteCommand(argv []string) int {
 	if opts.maxWidth > 0 {
 		profile.MaxLineWidth = opts.maxWidth
 	}
-	profile.PreserveErrors = opts.pipeErrors
+	if opts.hasPipeErrors {
+		profile.PreserveErrors = opts.pipeErrors
+	}
 
 	if profile.RequirePermit && !config.IsPermitted(cwd) {
 		fmt.Fprintln(os.Stderr, "hushline: current directory not permitted. run `hushline permit allow` first or set require_permit: false")

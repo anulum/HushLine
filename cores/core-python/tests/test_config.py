@@ -65,9 +65,9 @@ def test_local_hardens_monotonically_and_appends(tmp_path, monkeypatch) -> None:
     cfg = config.load_profile(str(work))
     assert cfg.max_output_lines == 50
     assert cfg.max_line_width == 80
-    # Untrusted local profile cannot disable default strip_ansi=True.
+    # Untrusted local profile cannot disable default strip_ansi=True or preserve_errors=True.
     assert cfg.strip_ansi is True
-    assert cfg.preserve_errors is False
+    assert cfg.preserve_errors is True
     assert cfg.require_permit is True
     # masks and rules append onto the defaults, never replace them.
     assert cfg.mask_patterns[-1] == "EXTRA[0-9]+"
@@ -101,10 +101,16 @@ def test_global_then_local_monotonic_security_ceiling(tmp_path, monkeypatch) -> 
     assert tightened.max_output_lines == 20
     assert tightened.max_line_width == 40
 
-    # Global profile retains authority to disable strip_ansi explicitly.
-    _write(xdg / "hushline" / "profile.json", {"strip_ansi": False})
+    # Global profile retains authority to disable strip_ansi and preserve_errors explicitly.
+    _write(xdg / "hushline" / "profile.json", {"strip_ansi": False, "preserve_errors": False})
     (work / ".hushline" / "profile.json").unlink()
-    assert config.load_profile(str(work)).strip_ansi is False
+    global_off = config.load_profile(str(work))
+    assert global_off.strip_ansi is False
+    assert global_off.preserve_errors is False
+
+    # Local profile MAY tighten preserve_errors back to True over global False.
+    _write(work / ".hushline" / "profile.json", {"preserve_errors": True})
+    assert config.load_profile(str(work)).preserve_errors is True
 
 
 def test_zero_max_lines_and_negative_line_width_are_ignored(tmp_path, monkeypatch) -> None:
