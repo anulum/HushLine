@@ -48,10 +48,15 @@ Before publishing a GitHub release:
 
 ## Python package publication
 
-The Python package workflow publishes on manual dispatch or release tags that
-start with `python-core-v`. General Hushline CLI releases do not publish Python
-distributions.
+The Python package workflow publishes only for a GitHub release whose tag is
+`python-core-v` and the version of the package. General Hushline CLI releases do
+not publish Python distributions.
 
-It requires `PYPI_API_TOKEN` to be configured as a repository secret. Existing
-distribution files are skipped so a repeat publication attempt does not fail
-because PyPI already has the same immutable artefact.
+One job builds and checks the package and records its digests; it may not
+publish. The second job takes that package, verifies every digest and publishes
+it as a trusted publisher, so no token is stored. Two settings outside the
+repository belong to it:
+
+- the `pypi` environment on GitHub, with the owner as the required reviewer;
+- the trusted publisher of the project on PyPI: repository `anulum/HushLine`,
+  workflow `publish-python-core.yml`, environment `pypi`.

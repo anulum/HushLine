@@ -25,6 +25,10 @@ Keep a Changelog, and the project adheres to Semantic Versioning.
 
 ### Security
 
+- The Python package is published as a trusted publisher, after an approval in the
+  `pypi` environment. The stored token is no longer used, a manual start no longer
+  publishes, and the tag has to name the version of the package.
+- Every workflow job has a time limit, so a stuck one no longer runs for six hours.
 - Raised urllib3 to 2.8.1 in the development and audit locks of the Python core.
   The advisory that it repairs stands only in the repository of the package, so no
   audit tool reports it. HushLine itself does not install urllib3.

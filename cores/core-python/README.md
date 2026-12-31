@@ -63,5 +63,6 @@ python -m pytest --cov=hushline_core --cov-report=term-missing
 ## Publish
 
 A `python-core-v*` GitHub release triggers the `publish-python-core` workflow,
-which builds from `cores/core-python` and uploads to PyPI using the
-`PYPI_API_TOKEN` repository secret.
+which builds from `cores/core-python`. A second job uploads that package to PyPI
+as a trusted publisher, after the approval that the `pypi` environment asks for.
+No token is stored.

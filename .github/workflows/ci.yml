@@ -25,6 +25,7 @@ jobs:
   test-and-build:
     name: core-go
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,6 +72,7 @@ jobs:
   core-python:
     name: core-python
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: cores/core-python
@@ -121,6 +123,7 @@ jobs:
   core-rust:
     name: core-rust
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: cores/core-rust
@@ -142,6 +145,7 @@ jobs:
   core-node:
     name: core-node
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: cores/core-node
@@ -175,6 +179,7 @@ jobs:
     # cores/core-python/tests/test_lock_audit_policy.py pins these commands.
     name: lock-audit
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
